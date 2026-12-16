@@ -5,6 +5,7 @@ import {
   uuid,
   text,
   timestamp,
+  date,
   boolean,
   integer,
   numeric,
@@ -497,5 +498,99 @@ export const observationRequests = pgTable(
       "observation_requests_endpoint_host_length",
       sql`char_length(${table.endpointHost}) <= 253`,
     ),
+  ],
+);
+
+/**
+ * Requests for a spot in the Trust Profile pilot, from /pilot/apply.
+ * Server-written only (RLS on, no policies, no anon/authenticated
+ * privileges — see drizzle/migrations/0013_*). One row per work email and
+ * website: a repeat request updates the row and bumps `submission_count`.
+ * Deleted 365 days after the last request (see src/lib/pilot/application.ts).
+ *
+ * The allowed values below must match src/lib/pilot/application.ts.
+ */
+export const pilotApplications = pgTable(
+  "pilot_applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyName: text("company_name").notNull(),
+    websiteUrl: text("website_url").notNull(),
+    websiteHost: text("website_host").notNull(),
+    workEmail: text("work_email").notNull(),
+    emailNormalized: text("email_normalized").notNull(),
+    contactName: text("contact_name"),
+    contactRole: text("contact_role"),
+    productCategory: text("product_category"),
+    painFrequency: text("pain_frequency"),
+    painNote: text("pain_note"),
+    interestPilotProfile: boolean("interest_pilot_profile").notNull().default(false),
+    interestBadge: boolean("interest_badge").notNull().default(false),
+    interestPricing: boolean("interest_pricing").notNull().default(false),
+    consentToContact: boolean("consent_to_contact").notNull(),
+    consentedAt: timestamp("consented_at", { withTimezone: true }).notNull(),
+    submissionCount: integer("submission_count").notNull().default(1),
+    firstSubmittedAt: timestamp("first_submitted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastSubmittedAt: timestamp("last_submitted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("pilot_applications_email_host_idx").on(
+      table.emailNormalized,
+      table.websiteHost,
+    ),
+    index("pilot_applications_last_submitted_idx").on(table.lastSubmittedAt),
+    check("pilot_applications_consent_given", sql`${table.consentToContact} = true`),
+    check(
+      "pilot_applications_some_interest",
+      sql`${table.interestPilotProfile} or ${table.interestBadge} or ${table.interestPricing}`,
+    ),
+    check(
+      "pilot_applications_product_category_valid",
+      sql`${table.productCategory} is null or ${table.productCategory} in ('ai_assistant', 'meeting_notes', 'customer_support', 'sales_marketing', 'developer_tools', 'data_analytics', 'other')`,
+    ),
+    check(
+      "pilot_applications_pain_frequency_valid",
+      sql`${table.painFrequency} is null or ${table.painFrequency} in ('every_deal', 'most_deals', 'some_deals', 'rarely', 'not_sure')`,
+    ),
+    check(
+      "pilot_applications_lengths",
+      sql`char_length(${table.companyName}) between 2 and 100
+        and char_length(${table.websiteUrl}) <= 2048
+        and char_length(${table.websiteHost}) <= 253
+        and char_length(${table.workEmail}) <= 254
+        and char_length(${table.emailNormalized}) <= 254
+        and coalesce(char_length(${table.contactName}), 0) <= 80
+        and coalesce(char_length(${table.contactRole}), 0) <= 80
+        and coalesce(char_length(${table.painNote}), 0) <= 280`,
+    ),
+    check("pilot_applications_submission_count_positive", sql`${table.submissionCount} >= 1`),
+  ],
+);
+
+/**
+ * Daily totals for the pilot funnel: page views, form starts and form
+ * submits. Aggregate counts only — no cookie, account, IP or request detail
+ * is stored. Server-written only (see drizzle/migrations/0013_*).
+ *
+ * The allowed events must match src/lib/pilot/funnel.ts.
+ */
+export const pilotFunnelDaily = pgTable(
+  "pilot_funnel_daily",
+  {
+    day: date("day").notNull(),
+    event: text("event").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.day, table.event] }),
+    check(
+      "pilot_funnel_daily_event_valid",
+      sql`${table.event} in ('view_home', 'view_pilot', 'view_sample', 'form_start', 'form_submit')`,
+    ),
+    check("pilot_funnel_daily_count_nonnegative", sql`${table.count} >= 0`),
   ],
 );

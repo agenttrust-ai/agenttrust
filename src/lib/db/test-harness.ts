@@ -25,7 +25,17 @@ const FIRST_MIGRATION_AFTER_RLS_BOOTSTRAP = 11;
  * This exists so "RLS-sensitive access" tests exercise the real policies —
  * not a mock of them — without depending on a live Supabase project.
  */
-export async function createTestDb() {
+export type TestDbOptions = {
+  /**
+   * Reproduce Supabase's default privileges: every new table in `public`
+   * is granted to anon/authenticated/service_role unless a migration
+   * revokes it. Off by default (existing tests rely on explicit grants);
+   * on for tests that prove a server-only table really is server-only.
+   */
+  supabaseDefaultPrivileges?: boolean;
+};
+
+export async function createTestDb(options: TestDbOptions = {}) {
   const client = new PGlite();
 
   await client.exec(`
@@ -61,6 +71,13 @@ export async function createTestDb() {
     -- the same trust level, not a lower-privileged stand-in.
     alter role service_role with bypassrls;
   `);
+
+  if (options.supabaseDefaultPrivileges) {
+    await client.exec(`
+      alter default privileges in schema public
+        grant all on tables to anon, authenticated, service_role;
+    `);
+  }
 
   const migrationsDir = path.join(PROJECT_ROOT, "drizzle/migrations");
   const migrationFiles = fs
