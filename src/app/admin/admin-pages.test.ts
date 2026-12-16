@@ -117,6 +117,16 @@ describe("every admin page, layout and action checks access on the server", () =
     }
   });
 
+  it("gives every admin page a generic, non-indexed title, so a 404 doesn't reveal the admin area", async () => {
+    const pages = files(ADMIN_DIR).filter((f) => /\/(page|layout)\.tsx$/.test(f));
+    for (const file of pages) {
+      const source = fs.readFileSync(file, "utf8");
+      if (/export const metadata/.test(source)) expect(source, file).toMatch(/export const metadata: Metadata = ADMIN_METADATA;/);
+    }
+    const { ADMIN_METADATA } = await import("@/lib/admin/metadata");
+    expect(ADMIN_METADATA).toEqual({ title: "AgentTrust", robots: { index: false, follow: false } });
+  });
+
   it("sends no-store and noindex headers for /admin", async () => {
     const rules = await nextConfig.headers!();
     for (const source of ["/admin", "/admin/:path*"]) {

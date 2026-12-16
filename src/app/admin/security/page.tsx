@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { ADMIN_METADATA } from "@/lib/admin/metadata";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MfaSetup, MfaVerifyForm } from "@/components/admin/mfa-forms";
 
-export const metadata: Metadata = { title: "Two-factor authentication — Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = ADMIN_METADATA;
 
 /**
  * Where an admin without a second factor in this session lands: set up

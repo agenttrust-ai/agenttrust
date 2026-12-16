@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ADMIN_METADATA } from "@/lib/admin/metadata";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getApplication } from "@/lib/admin/queries";
@@ -11,7 +12,7 @@ import { ContactStatusForm, NotesForm, RevealEmail, SignalToggle } from "@/compo
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/components/ui/format";
 
-export const metadata: Metadata = { title: "Pilot request — Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = ADMIN_METADATA;
 
 const label = (list: readonly { value: string; label: string }[], value: string | null) =>
   list.find((item) => item.value === value)?.label ?? "—";

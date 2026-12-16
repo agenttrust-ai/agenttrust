@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
+import { ADMIN_METADATA } from "@/lib/admin/metadata";
 import { requireAdmin } from "@/lib/admin/auth";
 import { NavLink } from "@/components/shell/nav-link";
 
-export const metadata: Metadata = {
-  title: "Admin — AgentTrust",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = ADMIN_METADATA;
 
 const TAB =
   "relative inline-flex h-10 shrink-0 items-center px-1 text-sm text-muted transition-colors duration-150 " +

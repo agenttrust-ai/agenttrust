@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { ADMIN_METADATA } from "@/lib/admin/metadata";
 import { requireAdmin } from "@/lib/admin/auth";
 import { ADMIN_REAUTH_HOURS } from "@/lib/admin/roles";
 import { logout } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "Sign in again — Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = ADMIN_METADATA;
 
 /** Shown to a member whose password sign-in is too old for the admin area. */
 export default async function AdminReauthPage() {

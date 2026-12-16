@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ADMIN_METADATA } from "@/lib/admin/metadata";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { listApplications } from "@/lib/admin/queries";
@@ -9,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/components/ui/format";
 import { table, tableFrame, tbodyRowInteractive, td, th, theadRow } from "@/components/ui/table";
 
-export const metadata: Metadata = { title: "Pilot requests — Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = ADMIN_METADATA;
 
 const categoryLabel = (value: string | null) =>
   PRODUCT_CATEGORIES.find((c) => c.value === value)?.label ?? "—";

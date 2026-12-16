@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { ADMIN_METADATA } from "@/lib/admin/metadata";
 import { requireAdmin } from "@/lib/admin/auth";
 import { listAuditEntries } from "@/lib/admin/queries";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui/page-header";
 import { table, tableFrame, tbodyRow, td, th, theadRow } from "@/components/ui/table";
 
-export const metadata: Metadata = { title: "Audit log — Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = ADMIN_METADATA;
 
 const TIME = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 

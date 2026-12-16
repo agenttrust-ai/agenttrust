@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ADMIN_METADATA } from "@/lib/admin/metadata";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { applicationTotals, funnelByDay } from "@/lib/admin/queries";
@@ -9,7 +10,7 @@ import { FUNNEL_EVENTS, type FunnelEvent } from "@/lib/pilot/funnel-events";
 import { PageHeader } from "@/components/ui/page-header";
 import { table, tableFrame, tbodyRow, td, th, theadRow } from "@/components/ui/table";
 
-export const metadata: Metadata = { title: "Overview — Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = ADMIN_METADATA;
 
 const FUNNEL_LABELS: Record<FunnelEvent, string> = {
   view_home: "Home views",
