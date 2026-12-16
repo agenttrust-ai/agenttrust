@@ -29,8 +29,22 @@ const atLeast = (version: string, floor: string): boolean => {
 };
 
 const FLOORS: [name: string, floor: string, advisories: string][] = [
-  // Server Actions DoS, Image Optimization SVG RCE and SSRF, and others.
-  ["next", "16.4.1", "GHSA-p3m5, GHSA-2464, GHSA-cjq9"],
+  // 16.4.1: Server Actions DoS, Image Optimization SVG RCE and SSRF.
+  // 16.4.5: use cache / Cache Components disclosure and poisoning, response
+  // injection, Edge cookie exposure, SVG rejection bypass.
+  // 16.5.2 (December 2026 release): Server Action redirect credential
+  // disclosure, unsafe distDir, streaming HEAD DoS, Image Optimization
+  // TIFF/PNG DoS, cross-origin prefetch XSS, proxy duplicate-query bypass,
+  // Turbopack font fetch CA trust. No 16.4.x backport exists.
+  [
+    "next",
+    "16.5.2",
+    [
+      "GHSA-p3m5, GHSA-2464, GHSA-cjq9",
+      "GHSA-mfr8, GHSA-vc7v, GHSA-rhh4, GHSA-vvgp, GHSA-pc58, GHSA-f3mh, GHSA-7qx7",
+      "GHSA-4f2j, GHSA-rq6j, GHSA-88fg, GHSA-8887, GHSA-7v27, GHSA-v7pf, GHSA-v3w4, GHSA-ccxq",
+    ].join(", "),
+  ],
   ["sharp", "0.35.5", "GHSA-wq5f"],
   ["source-map-js", "1.2.2", "GHSA-68fv"],
   // Memory exhaustion in validation (also needs the limits in
