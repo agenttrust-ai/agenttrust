@@ -594,3 +594,55 @@ export const pilotFunnelDaily = pgTable(
     check("pilot_funnel_daily_count_nonnegative", sql`${table.count} >= 0`),
   ],
 );
+
+/**
+ * Who may use /admin, and as what. Server-only (RLS on, no policies, no
+ * anon/authenticated privileges — see drizzle/migrations/0014_*): there is
+ * no code path that grants a role, and signing up never creates a row. The
+ * first admin is added by hand with SQL (docs/admin-bootstrap.md). A role is
+ * withdrawn by setting `revoked_at`, which takes effect on the next request.
+ *
+ * The roles must match ADMIN_ROLES in src/lib/admin/roles.ts.
+ */
+export const adminMembers = pgTable(
+  "admin_members",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+    // Null when granted by hand (the SQL bootstrap), otherwise the admin who granted it.
+    grantedBy: uuid("granted_by"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: uuid("revoked_by"),
+  },
+  (table) => [check("admin_members_role_valid", sql`${table.role} in ('admin', 'reviewer', 'viewer')`)],
+);
+
+/**
+ * Every admin action, append-only: a trigger rejects UPDATE, DELETE and
+ * TRUNCATE for every role (drizzle/migrations/0014_*). No personal data from
+ * pilot requests is written here — only which fields changed. `actor_id` has
+ * no foreign key, so the log outlives the account. `ip_hash` is the
+ * daily-rotating keyed hash used for rate limiting, never a raw address.
+ */
+export const adminAuditLog = pgTable(
+  "admin_audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    actorId: uuid("actor_id").notNull(),
+    actorRole: text("actor_role").notNull(),
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    details: jsonb("details").notNull().default({}),
+    ipHash: text("ip_hash"),
+  },
+  (table) => [
+    index("admin_audit_log_occurred_at_idx").on(table.occurredAt.desc()),
+    check("admin_audit_log_actor_role_valid", sql`${table.actorRole} in ('admin', 'reviewer', 'viewer')`),
+    check("admin_audit_log_action_length", sql`char_length(${table.action}) between 1 and 64`),
+  ],
+);
