@@ -127,7 +127,7 @@
 
 @theme {
   /* Page widths: app shell, and long-form reading/forms */
-  --container-shell: 72rem;
+  --container-shell: 80rem;
   --container-reading: 45rem;
 
   /* Type scale — deliberately compact; no marketing-size hero type */
@@ -173,20 +173,10 @@
 /*
  * Observed Agent Network — motion. Everything is opt-in behind
  * `prefers-reduced-motion: no-preference`: with reduced motion the network
- * is simply static (signals hidden, nodes at rest), never a frozen
+ * is simply static (nodes at rest), never a frozen
  * mid-animation frame. Opacity and stroke offsets only — nothing that
  * triggers layout.
  */
-@keyframes at-signal {
-  0% {
-    stroke-dashoffset: 8;
-  }
-  55%,
-  100% {
-    stroke-dashoffset: -100;
-  }
-}
-
 @keyframes at-node-pulse {
   0%,
   100% {
@@ -208,15 +198,7 @@
   }
 }
 
-.at-signal {
-  opacity: 0;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .at-signal {
-    opacity: 1;
-    animation: at-signal 10s cubic-bezier(0.45, 0, 0.25, 1) infinite both;
-  }
   .at-node-pulse {
     animation: at-node-pulse 7s ease-in-out infinite;
   }

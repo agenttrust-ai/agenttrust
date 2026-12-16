@@ -6,24 +6,20 @@ import type { ReliabilityScoreStatus } from "@/lib/reliability/freshness";
 import { ResolutionTrace } from "@/components/check/resolution-trace";
 import { trustReportFromEvidence } from "@/components/trust/report-data";
 import { NetworkNode, nodeStateForAgent } from "./network-node";
-import { EvidenceTraces, ObservedNetworkBackdrop } from "./observed-network";
+import { ObservedNetworkBackdrop } from "./observed-network";
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("Observed Agent Network — decorative only", () => {
-  it("keeps the hero backdrop and evidence traces out of the accessibility tree, with no text or live data", () => {
-    for (const html of [
-      renderToStaticMarkup(ObservedNetworkBackdrop()),
-      renderToStaticMarkup(EvidenceTraces()),
-    ]) {
-      expect(html).toMatch(/^<[a-z]+ aria-hidden="true"/);
-      expect(text(html)).toBe("");
-    }
+  it("keeps the hero backdrop out of the accessibility tree, with no text or live data", () => {
+    const html = renderToStaticMarkup(ObservedNetworkBackdrop());
+    expect(html).toMatch(/^<[a-z]+ aria-hidden="true"/);
+    expect(text(html)).toBe("");
   });
 
   it("only animates behind the reduced-motion-gated classes", () => {
-    const html = renderToStaticMarkup(EvidenceTraces());
-    expect(html).toContain('class="at-signal"');
+    const html = renderToStaticMarkup(ObservedNetworkBackdrop());
+    expect(html).toContain("at-node-pulse");
     expect(html).not.toMatch(/<animate/);
   });
 

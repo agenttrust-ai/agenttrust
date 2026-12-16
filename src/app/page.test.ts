@@ -20,8 +20,21 @@ const sections = html.match(/<section[\s\S]*?<\/section>/g) ?? [];
 const hero = sections[0] ?? "";
 const developers =
   sections.find((section) => section.includes('id="mcp-heading"')) ?? "";
-const closing =
-  sections.find((section) => section.includes('id="cta-heading"')) ?? "";
+const outcomes =
+  sections.find((section) => section.includes('id="outcomes-heading"')) ?? "";
+const evidence =
+  sections.find((section) => section.includes('id="evidence-heading"')) ?? "";
+const owners =
+  sections.find((section) => section.includes('id="owners-heading"')) ?? "";
+
+/** A tab panel's markup, from its opening tag to the next panel or the section's end. */
+const panel = (section: string, id: string) => {
+  const from = section.indexOf(`data-tab-panel="${id}"`);
+  if (from === -1) return "";
+  const start = section.lastIndexOf("<div", from);
+  const next = section.indexOf("data-tab-panel=", from + 1);
+  return section.slice(start, next === -1 ? undefined : section.lastIndexOf("<div", next));
+};
 
 describe("home page TypeScript SDK discovery", () => {
   it("shows the SDK install command in the developer section", () => {
@@ -34,9 +47,10 @@ describe("home page TypeScript SDK discovery", () => {
   });
 
   it("describes the SDK check accurately: anonymous, read-only, no account or API key", () => {
-    const sdkLine = text(developers).split("Prefer TypeScript?")[1] ?? "";
-    expect(sdkLine).toMatch(/anonymous and read-only/);
-    expect(sdkLine).toMatch(/no account or API key/);
+    const sdkPanel = text(panel(developers, "sdk"));
+    expect(sdkPanel).toContain(SDK_INSTALL);
+    expect(sdkPanel).toMatch(/anonymous and read-only/);
+    expect(sdkPanel).toMatch(/no account or API key/);
   });
 
   it("doesn't hard-code an SDK version", () => {
@@ -54,11 +68,14 @@ describe("home page TypeScript SDK discovery", () => {
 describe("home page primary call to action is unchanged", () => {
   it("keeps the hero's check form first on the page, with the test-agent link", () => {
     expect(html.indexOf('id="home-endpoint-url"')).toBeGreaterThan(-1);
-    expect(html.indexOf('id="home-endpoint-url"')).toBeLessThan(
-      html.indexOf('id="cta-endpoint-url"'),
-    );
     expect(hero).toContain('id="home-endpoint-url"');
     expect(text(hero)).toContain("Check AgentTrust's own test agent");
+  });
+
+  it("has exactly one check form, the hero's", () => {
+    expect(html.match(/<form[\s>]/g)).toHaveLength(1);
+    expect(html.indexOf("<form")).toBeGreaterThan(html.indexOf("<section"));
+    expect(html.indexOf("<form")).toBeLessThan(html.indexOf("</section>"));
   });
 
   it("doesn't put the SDK in the hero", () => {
@@ -66,10 +83,29 @@ describe("home page primary call to action is unchanged", () => {
     expect(hero).not.toContain("/docs#sdk");
   });
 
-  it("keeps the closing check form and the documentation link", () => {
-    expect(closing).toContain('id="cta-endpoint-url"');
-    expect(html).toContain('href="/docs"');
-    expect(text(html)).toContain("Read the documentation");
+  it("closes with the agent-owner section: sign-up and the documentation link", () => {
+    expect(sections.at(-1)).toBe(owners);
+    expect(owners).toContain('href="/signup"');
+    expect(text(owners)).toContain("Sign up to register an agent");
+    expect(owners).toContain('href="/docs"');
+    expect(text(owners)).toContain("Read the documentation");
+    expect(owners).not.toContain("<form");
+  });
+});
+
+describe("home page agent-owner steps match the documented flow", () => {
+  const steps = [...owners.matchAll(/<li[\s\S]*?<\/li>/g)].map((m) => text(m[0]));
+
+  it("lists the four documented steps in order", () => {
+    expect(steps).toHaveLength(4);
+    expect(steps[0]).toMatch(/Register the endpoint.*private draft/);
+    expect(steps[1]).toMatch(/Activate monitoring.*once a day/);
+    expect(steps[2]).toMatch(/at least 5 checks in 7 days.*insufficient_data/);
+    expect(steps[3]).toMatch(/Verify ownership \(optional\).*never required for a recommendation/);
+  });
+
+  it("promises no turnaround time it can't back up", () => {
+    expect(text(owners)).not.toMatch(/\b(minutes|instantly|immediately|within \d|24 hours|guarantee)/i);
   });
 });
 
@@ -165,5 +201,89 @@ describe("site footer llms.txt link", () => {
     const classOf = (attrs = "") => attrs.match(/class="([^"]*)"/)?.[1];
     expect(classOf(llms?.attrs)).toBe(classOf(rest?.attrs));
     expect(llms?.attrs).not.toMatch(/target=|rel=/);
+  });
+});
+
+describe("home page tabs: every panel in the HTML, one shown", () => {
+  for (const [name, section, ids] of [
+    ["verdict", outcomes, ["recommended", "not-recommended", "insufficient-data"]],
+    ["developer", developers, ["mcp", "sdk", "http"]],
+  ] as const) {
+    it(`renders all ${name} panels, only the first without the hidden attribute`, () => {
+      const tabs = [...section.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
+      expect(tabs).toHaveLength(3);
+      expect(tabs.map((tab) => /aria-selected="true"/.test(tab))).toEqual([true, false, false]);
+      expect(tabs.map((tab) => /tabindex="0"/.test(tab))).toEqual([true, false, false]);
+      for (const [index, id] of ids.entries()) {
+        const markup = panel(section, id);
+        expect(markup, id).toMatch(/role="tabpanel"/);
+        expect(/^<div[^>]*\shidden=""/.test(markup), id).toBe(index !== 0);
+        const panelId = markup.match(/^<div[^>]*\sid="([^"]+)"/)?.[1];
+        expect(tabs[index]).toContain(`aria-controls="${panelId}"`);
+      }
+      expect(section).toMatch(/role="tablist" aria-label="[^"]+"/);
+    });
+  }
+
+  it("labels each verdict tab in words, not only by colour", () => {
+    const labels = [...outcomes.matchAll(/<button[^>]*role="tab"[^>]*>([\s\S]*?)<\/button>/g)].map(
+      (m) => text(m[1]).trim(),
+    );
+    expect(labels).toEqual(["Recommended", "Not recommended", "Insufficient data"]);
+  });
+
+  it("shows one example report per verdict, each marked as sample data", () => {
+    for (const id of ["recommended", "not-recommended", "insufficient-data"]) {
+      const markup = panel(outcomes, id);
+      expect(markup.match(/<article/g), id).toHaveLength(1);
+      expect(text(markup), id).toMatch(/Sample data/i);
+      expect(text(markup), id).toMatch(/Illustrative data for a fictional agent/);
+    }
+  });
+
+  it("shows one code example per developer tab", () => {
+    for (const id of ["mcp", "sdk", "http"]) {
+      expect(panel(developers, id).match(/<pre/g), id).toHaveLength(1);
+    }
+    expect(text(panel(developers, "http"))).toContain("curl -s");
+    expect(text(panel(developers, "sdk"))).toContain("checkAgentTrust(");
+  });
+});
+
+describe("home page hero and confidence legend", () => {
+  it("keeps exactly one report in the hero, labelled as sample data", () => {
+    expect(hero.match(/<article/g)).toHaveLength(1);
+    expect(text(hero)).toMatch(/Sample data/i);
+    expect(text(hero)).toContain("Illustrative data for a fictional agent — not a live lookup.");
+  });
+
+  it("explains what the confidence bars mean, level by level, highest first", () => {
+    expect(text(evidence)).toMatch(/bars on a trust report count the confidence level/);
+    const levels = [...evidence.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map((m) =>
+      text(m[1]).replace("Confidence:", "").trim(),
+    );
+    expect(levels).toEqual(["High", "Medium", "Low", "Insufficient data"]);
+  });
+
+  it("states the decision thresholds from the scoring constants", () => {
+    expect(text(evidence)).toMatch(/score ≥ 50/);
+    expect(text(evidence)).toMatch(/Verified, and a current score ≥ 90/);
+  });
+});
+
+describe("home page wording stays within what AgentTrust can show", () => {
+  const all = text(html);
+
+  it("makes no certification, guarantee or endorsement claim", () => {
+    expect(all).not.toMatch(/\bcertif(ied|ication)\b|\bendorse|\baudited\b|\bcompliant\b|100%/i);
+    expect(all).not.toMatch(/\btrusted by\b|\bsafe to (use|call)\b|\bguarantee(s|d)\b/i);
+    // "guarantee" appears only in the explicit disclaimer.
+    expect(all.match(/guarantee/gi)).toEqual(["guarantee"]);
+    expect(all).toContain("not a security guarantee");
+  });
+
+  it("claims no customers, usage numbers or pricing", () => {
+    expect(all).not.toMatch(/\bcustomers?\b|\btestimonial|\bpricing\b|\$\d|\bper month\b|\bfree\b/i);
+    expect(all).not.toMatch(/\b\d[\d,]*\+? (agents|checks|teams|companies) (monitored|served|run)\b/i);
   });
 });

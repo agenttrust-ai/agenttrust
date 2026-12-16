@@ -1,14 +1,14 @@
 /**
  * The Observed Agent Network: AgentTrust's recurring visual motif — a
  * quiet lattice of endpoints AgentTrust observes, a few of them in a
- * health state, and thin traces carrying evidence into a Trust Report.
+ * health state.
  *
  * Purely decorative and entirely static markup: server-rendered SVG, no
  * client JavaScript, `aria-hidden`, and a handful of elements (the
  * lattice itself is one SVG pattern). Nothing here represents real
  * production agents — there are no names, counts or live values. Motion
- * (a slow signal along each trace, a faint node pulse) is CSS-only and
- * only runs without a reduced-motion preference; see globals.css.
+ * (a faint node pulse) is CSS-only and only runs without a reduced-motion
+ * preference; see globals.css.
  */
 
 type HeroNode = {
@@ -105,66 +105,5 @@ export function ObservedNetworkBackdrop() {
         ))}
       </svg>
     </div>
-  );
-}
-
-/*
- * Evidence traces: four lines that come down the gutter beside the Trust
- * Report and turn into it — health, reliability, freshness, ownership
- * feeding the report. Coordinates are relative to the report's top-left
- * corner; ROW_Y are the evidence rows' vertical centers.
- */
-const GUTTER = 56;
-const TOP = 80; // how far above the report the traces begin
-const ROW_Y = [189, 232, 274, 316];
-const TRACE_X = [44, 34, 24, 14]; // upper rows turn in first, so lines never cross
-const TRACE_START = [8, 40, 20, 56];
-
-const TRACES = ROW_Y.map((row, i) => {
-  const x = TRACE_X[i];
-  const y = TOP + row;
-  return {
-    start: { x, y: TRACE_START[i] },
-    d: `M${x} ${TRACE_START[i]} V${y - 6} Q${x} ${y} ${x + 6} ${y} H${GUTTER}`,
-  };
-});
-
-/**
- * Sits in the gutter to the left of the hero's Trust Report (xl and up,
- * where there's clear space; hidden below that). Place inside the
- * report's `relative` wrapper.
- */
-export function EvidenceTraces() {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      className="pointer-events-none absolute right-full hidden xl:block"
-      style={{ top: -TOP }}
-      width={GUTTER}
-      height={TOP + ROW_Y[ROW_Y.length - 1] + 8}
-      viewBox={`0 0 ${GUTTER} ${TOP + ROW_Y[ROW_Y.length - 1] + 8}`}
-    >
-      <g className="fill-none stroke-border-strong" strokeWidth="1">
-        {TRACES.map((t) => (
-          <path key={t.d} d={t.d} />
-        ))}
-      </g>
-      <g className="fill-none stroke-accent" strokeWidth="1.5" strokeLinecap="round">
-        {TRACES.map((t, i) => (
-          <path
-            key={t.d}
-            d={t.d}
-            pathLength={100}
-            strokeDasharray="8 192"
-            className="at-signal"
-            style={{ animationDelay: `${i * 2.5}s` }}
-          />
-        ))}
-      </g>
-      {TRACES.map((t) => (
-        <circle key={t.d} cx={t.start.x} cy={t.start.y} r="2.25" className="fill-border-strong" />
-      ))}
-    </svg>
   );
 }
