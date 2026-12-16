@@ -20,23 +20,13 @@ export async function AuthNav({ variant = "bar" }: { variant?: "bar" | "menu" })
     ? "flex h-11 w-full items-center rounded-md px-3 text-sm text-foreground hover:bg-surface-2"
     : buttonClass({ variant: "ghost", size: "sm" });
 
+  // Signed out: "Log in" only. The header's one primary action is its own
+  // CTA; sign-up is linked from /login and the homepage developer section.
   if (!session) {
     return (
-      <>
-        <Link href="/login" className={itemClass}>
-          Log in
-        </Link>
-        <Link
-          href="/signup"
-          className={buttonClass({
-            variant: "primary",
-            size: menu ? "lg" : "sm",
-            className: menu ? "mt-2 w-full" : undefined,
-          })}
-        >
-          Sign up
-        </Link>
-      </>
+      <Link href="/login" className={itemClass}>
+        Log in
+      </Link>
     );
   }
 
@@ -60,5 +50,5 @@ export async function AuthNav({ variant = "bar" }: { variant?: "bar" | "menu" })
  * so the header doesn't shift when it resolves.
  */
 export function AuthNavPlaceholder() {
-  return <span aria-hidden="true" className="inline-block h-8 w-[8.75rem]" />;
+  return <span aria-hidden="true" className="inline-block h-8 w-[4rem]" />;
 }

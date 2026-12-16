@@ -30,7 +30,7 @@ export function MobileNav({ children }: { children: ReactNode }) {
   }, [open]);
 
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button
         ref={toggleRef}
         type="button"

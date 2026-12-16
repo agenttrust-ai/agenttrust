@@ -17,7 +17,9 @@ const GROUPS: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
-      { href: "/check-agent-trust", label: "Check an agent" },
+      { href: "/pilot", label: "For AI vendors" },
+      { href: "/pilot/sample", label: "Sample profile" },
+      { href: "/check-agent-trust", label: "Check an AI agent" },
       { href: "/dashboard", label: "Dashboard" },
       { href: "/docs", label: "Docs" },
       { href: "/privacy", label: "Privacy" },
@@ -52,8 +54,8 @@ export function SiteFooter() {
             <span>AgentTrust</span>
           </div>
           <p className="mt-3 max-w-xs text-sm text-muted">
-            Trust infrastructure for AI agents. Trust checks are read-only and
-            never contact the agent being checked.
+            Trust Profiles for AI products, and trust checks for AI agents.
+            Every label says where its evidence comes from.
           </p>
         </div>
         {GROUPS.map((group) => (

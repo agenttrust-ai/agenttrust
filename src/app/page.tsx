@@ -1,40 +1,32 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { publicEnv } from "@/lib/config";
-import {
-  MIN_SAMPLES_FOR_SCORE,
-  SCORE_THRESHOLD_HIGH_CONFIDENCE,
-  SCORE_THRESHOLD_RECOMMENDED,
-  SCORE_WINDOW_DAYS,
-} from "@/lib/reliability/scoring";
-import { SCORE_MAX_AGE_HOURS } from "@/lib/reliability/freshness";
-import { WELL_KNOWN_VERIFICATION_PATH } from "@/lib/verification/ownership";
-import { EndpointCheckForm } from "@/components/check/endpoint-check-form";
+import { PILOT_PRICING_COPY } from "@/lib/pilot/trust-profile";
+import { SAMPLE_TRUST_PROFILE } from "@/lib/pilot/sample-profile";
+import { EvidenceLegend } from "@/components/pilot/evidence-legend";
+import { PilotDisclaimer } from "@/components/pilot/pilot-disclaimer";
 import { CodeBlock } from "@/components/dev/code-block";
 import { CopyButton } from "@/components/dev/copy-button";
+import { FlowLine } from "@/components/home/evidence-flow";
+import { SampleEvidenceRows, SampleProfileCard } from "@/components/home/sample-profile";
 import { Tabs } from "@/components/home/tabs";
-import { ConfidenceMeter, TrustReport, type TrustReportData } from "@/components/trust/trust-report";
-import { EXAMPLE_ENDPOINT, PRIMARY_EXAMPLE, exampleResult } from "@/components/trust/examples";
-import { EVIDENCE, EVIDENCE_ORDER, EvidenceGlyph, type EvidenceKind } from "@/components/trust/evidence";
-import { verdictOf, type TrustDecisionView } from "@/components/trust/verdict";
-import { NetworkNode, type NodeState } from "@/components/network/network-node";
-import { ObservedNetworkBackdrop } from "@/components/network/observed-network";
+import { EXAMPLE_ENDPOINT } from "@/components/trust/examples";
 import { buttonClass } from "@/components/ui/button";
 import { cx } from "@/components/ui/cx";
-import { IconArrowRight, IconCheck } from "@/components/ui/icons";
+import { IconArrowRight, IconCheck, IconDashedCircle, IconX } from "@/components/ui/icons";
 import { SDK_CHECK_EXAMPLE, SDK_INSTALL, SDK_NPM_URL } from "./docs/sdk-reference";
 import { MCP_CURL_EXAMPLE, PUBLIC_MCP_URL } from "./docs/quick-start";
 import { AUTHENTICATED_MCP_URL } from "./docs/mcp-clients";
 import { ANONYMOUS_LIMIT } from "./docs/rate-limits";
 
-const HOME_TITLE = "Check an AI Agent Endpoint Before You Call It — AgentTrust";
+const HOME_TITLE = "Trust Profiles for AI Products — AgentTrust";
 const HOME_DESCRIPTION =
-  "Check an AI agent endpoint before you call it: a read-only, no-API-key trust check returning a machine-readable trustDecision from observed reliability evidence.";
+  "Answer AI security questions before buyers ask. Publish a Trust Profile that shows how your AI product handles customer data, retention, model providers and subprocessors, with a label on every claim saying where its evidence comes from.";
 
 /**
- * The homepage's own title leads with the need an agent (or its developer)
- * searches for, not the brand — the site-wide default in layout.tsx stays
- * for every other page.
+ * The homepage leads with AI SaaS vendors, then routes buyers to the agent
+ * check and developers to MCP and the SDK. The site-wide default title in
+ * layout.tsx stays for every other page.
  */
 export const metadata: Metadata = {
   title: HOME_TITLE,
@@ -55,72 +47,147 @@ export const metadata: Metadata = {
 };
 
 /**
- * Minimal SoftwareApplication structured data for the homepage — describes
- * AgentTrust itself as a product, not any individual monitored agent (that
- * data has its own, separate JSON-LD-adjacent surface: the A2A Agent Card
- * at /.well-known/agent-card.json). No pricing/offers claim included —
- * there is no paid tier to describe, and inventing one would be exactly
- * the kind of unsupported claim this content must avoid. Deliberately
- * doesn't mention "reputation" — AgentTrust has no community-rating or
- * review functionality, only monitoring/verification-derived signals.
+ * Minimal SoftwareApplication structured data describing AgentTrust itself.
+ * No offers: the pilot has no payment, and a proposed price is not an offer.
  */
 const STRUCTURED_DATA = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "AgentTrust",
-  applicationCategory: "DeveloperApplication",
+  applicationCategory: "BusinessApplication",
   operatingSystem: "Any",
   description:
-    "AgentTrust is trust infrastructure for AI agents. It helps an AI check another agent or endpoint before invocation using reliability monitoring, endpoint ownership verification, and a machine-readable trustDecision.",
+    "AgentTrust publishes Trust Profiles for AI products, labelling each claim by where its evidence comes from, and lets AI agents check another agent's endpoint before calling it.",
   url: publicEnv.NEXT_PUBLIC_APP_URL,
   sameAs: ["https://github.com/agenttrust-ai/agenttrust"],
 };
 
-/** AgentTrust's own test agent — safe to use as a live example. */
-const LIVE_EXAMPLE_ENDPOINT = "https://agenttrust-umber.vercel.app/api/test-agent";
+const SAMPLE_PROFILE_HREF = "/pilot/sample";
+const AGENT_CHECK_HREF = "/check-agent-trust";
 
-/** One example per verdict, shown one at a time in tabs. */
-const OUTCOMES: { id: string; data: TrustReportData; node: NodeState; caption: string }[] = [
+const AUDIENCES: { eyebrow: string; title: string; body: string; href: string; cta: string }[] = [
   {
-    id: "recommended",
-    data: exampleResult({
-      name: "Unverified Agent",
-      slug: "unverified-agent",
-      status: "healthy",
-      score: 88,
-      scoreStatus: "fresh",
-      verified: false,
-    }),
-    node: "healthy",
-    caption: `Healthy, with a current score of at least ${SCORE_THRESHOLD_RECOMMENDED}. Recommended — at low confidence until its owner verifies the endpoint.`,
+    eyebrow: "For AI vendors",
+    title: "Publish evidence buyers can review.",
+    body: "Answer the questions buyers keep asking once, in a public profile that shows the source behind each answer.",
+    href: "/pilot",
+    cta: "How the pilot works",
   },
   {
-    id: "not-recommended",
-    data: exampleResult({
-      name: "Failing Agent",
-      slug: "failing-agent",
-      status: "down",
-      score: 42,
-      scoreStatus: "fresh",
-      verified: true,
-    }),
-    node: "down",
-    caption: `Down, and a current score below ${SCORE_THRESHOLD_RECOMMENDED}. Either one alone rules out a recommendation.`,
+    eyebrow: "For buyers",
+    title: "See what is shown, claimed or missing.",
+    body: "Each claim is labelled: observed in public, read in a document the vendor shared, self-reported, or not provided.",
+    href: SAMPLE_PROFILE_HREF,
+    cta: "Read the sample profile",
   },
   {
-    id: "insufficient-data",
-    data: exampleResult({
-      name: "Quiet Agent",
-      slug: "quiet-agent",
-      status: "healthy",
-      score: 97,
-      scoreStatus: "stale",
-      verified: false,
-    }),
-    node: "unknown",
-    caption:
-      "Its last score is out of date. It's shown for reference, but never used for a recommendation.",
+    eyebrow: "For developers",
+    title: "Check agent trust through MCP and SDKs.",
+    body: "Before your agent calls another agent's endpoint, check what AgentTrust has already observed about it.",
+    href: "/docs",
+    cta: "Read the docs",
   },
+];
+
+/** Only questions a Trust Profile covers (see /pilot). */
+const BUYER_QUESTIONS = [
+  "Is customer data used to train models?",
+  "How long is data retained?",
+  "Which model providers and subprocessors are involved?",
+  "Who operates the product, and on which domain?",
+  "Where do we report a security issue, and how are incidents disclosed?",
+];
+
+const STEPS: { title: string; body: string; planned?: boolean }[] = [
+  {
+    title: "Share your public evidence",
+    body: "Point us to your privacy policy, subprocessor list and security.txt, and to any documents you choose to share.",
+  },
+  {
+    title: "Publish your Trust Profile",
+    body: "Each claim gets a label for where its evidence comes from and the date it was reviewed. Anything missing shows as Not provided.",
+  },
+  {
+    title: "Add a badge to your site",
+    body: "Planned, not available yet: a badge that sends buyers to your public profile.",
+    planned: true,
+  },
+];
+
+const SCOPE: { title: string; icon: typeof IconCheck; tone: string; items: string[] }[] = [
+  {
+    title: "You share",
+    icon: IconArrowRight,
+    tone: "text-muted",
+    items: [
+      "Links to public pages, such as your privacy policy, subprocessor list and security.txt",
+      "Documents you choose to share, such as a data processing addendum",
+      "Your answers to the profile's questions",
+    ],
+  },
+  {
+    title: "AgentTrust looks at",
+    icon: IconCheck,
+    tone: "text-positive",
+    items: [
+      "A token you publish, which shows you control your domain",
+      "The public pages you cite, on the review date shown",
+      "The documents you share, which we read",
+    ],
+  },
+  {
+    title: "AgentTrust does not check",
+    icon: IconX,
+    tone: "text-negative",
+    items: [
+      "Whether your product follows its policies in practice",
+      "Your product's security: we don't scan or test it",
+      "Anything you tell us without a source, which stays Self-reported",
+    ],
+  },
+];
+
+const PILOT_INCLUDES = [
+  "A public Trust Profile page for your AI product",
+  "Who operates the product, and the domain it runs on",
+  "Which AI model providers and subprocessors handle customer data",
+  "How long customer data is kept, and whether it is used for training",
+  "Where to report a security issue, and how incidents are disclosed",
+];
+
+const PILOT_EXCLUDES = [
+  "Automated scanning or testing of your product",
+  "A score that ranks vendors as safe or unsafe",
+  "The badge, which is planned and not available yet",
+];
+
+const APPLICATIONS_NOT_OPEN = "Applications are not open yet. We have not set a date.";
+const PROFILE_CHANGES = "During the pilot, you can ask us to update or remove your profile at any time.";
+
+const FAQ: { question: string; answer: string }[] = [
+  {
+    question: "Is this a security certification?",
+    answer:
+      "No. A Trust Profile is not a security certification, audit, endorsement or guarantee. Each label shows where a claim's evidence comes from and when it was reviewed, so buyers can judge it themselves.",
+  },
+  {
+    question: "What will the badge verify?",
+    answer:
+      "The badge is planned and not available yet. It is meant to send buyers to your public Trust Profile, where they can read each label themselves. It will not rate or approve your product.",
+  },
+  {
+    question: "What evidence do you review?",
+    answer:
+      "Public pages you point us to, such as a privacy policy, subprocessor list or security.txt file, and documents you choose to share. Domain ownership is checked with a token you publish on your domain.",
+  },
+  {
+    question: "What happens if information is missing?",
+    answer:
+      "The claim is labelled Not provided. Missing information is not evidence either way: buyers see the gap and can ask you about it before buying.",
+  },
+  { question: "Can we update or remove our profile?", answer: PROFILE_CHANGES },
+  { question: "How much does the pilot cost?", answer: PILOT_PRICING_COPY },
+  { question: "When will applications open?", answer: APPLICATIONS_NOT_OPEN },
 ];
 
 const MCP_REQUEST = JSON.stringify(
@@ -134,80 +201,16 @@ const MCP_REQUEST = JSON.stringify(
   2,
 );
 
-const FLOW = {
-  discover: {
-    body: "Your agent finds another agent's endpoint — in an A2A Agent Card, a registry, or its own configuration.",
-    code: "endpointUrl",
-  },
-  trust: {
-    body: "Before calling it, your agent asks AgentTrust, which reads the evidence it has already observed for that exact URL.",
-    code: "check_agent_trust({ endpointUrl })",
-  },
-  invoke: {
-    body: "Proceed on a recommendation, or apply your own policy to the confidence and reasons. The decision stays yours.",
-    code: "trustDecision.recommended",
-  },
-};
-
-const EVIDENCE_DETAIL: { kind: EvidenceKind; term: string; detail: string }[] = [
-  {
-    kind: "health",
-    term: "Health status",
-    detail:
-      "Healthy, degraded or down — derived from consecutive results of scheduled health checks, or heartbeats for push-mode agents.",
-  },
-  {
-    kind: "reliability",
-    term: "Reliability score",
-    detail: `0–100 from the last ${SCORE_WINDOW_DAYS} days of checks: uptime, latency, consistency and incidents. Computed once there are at least ${MIN_SAMPLES_FOR_SCORE} checks.`,
-  },
-  {
-    kind: "freshness",
-    term: "Evidence freshness",
-    detail: `Current when the agent's latest check produced it — which takes at least ${MIN_SAMPLES_FOR_SCORE} checks in the ${SCORE_WINDOW_DAYS} days before it — and it's at most ${SCORE_MAX_AGE_HOURS} hours old. An out-of-date score is shown for reference but never counts toward a recommendation.`,
-  },
-  {
-    kind: "ownership",
-    term: "Endpoint ownership",
-    detail: `The owner publishes a token at ${WELL_KNOWN_VERIFICATION_PATH} on the endpoint's origin. Optional — it raises confidence, but is never required for a recommendation.`,
-  },
+const DEVELOPER_FACTS = [
+  "check_agent_trust needs no AgentTrust account or API key",
+  "Read-only: it reads AgentTrust's existing observations and never contacts the endpoint being checked",
+  `Anonymous calls are rate-limited: ${ANONYMOUS_LIMIT.perIp} checks per caller IP per ${ANONYMOUS_LIMIT.windowSeconds}-second window`,
 ];
 
-/** The confidence rule, highest first — the same thresholds the backend uses. */
-const CONFIDENCE_RULE: { level: TrustDecisionView["confidence"]; when: string }[] = [
-  { level: "high", when: `Verified, and a current score ≥ ${SCORE_THRESHOLD_HIGH_CONFIDENCE}` },
-  { level: "medium", when: `Verified, and a current score ≥ ${SCORE_THRESHOLD_RECOMMENDED}` },
-  { level: "low", when: `Not verified, or a current score below ${SCORE_THRESHOLD_RECOMMENDED}` },
-  { level: "insufficient_data", when: "No current score" },
-];
-
-const MCP_FACTS = [
-  "Read-only — reads AgentTrust's existing observations and never contacts the endpoint being checked",
-  "No AgentTrust account or API key needed for check_agent_trust",
-  "Exact match on the endpoint URL you pass",
-  "Machine-readable trustDecision: recommended, confidence, reasons",
-  `Anonymous calls are rate-limited: ${ANONYMOUS_LIMIT.perIp} checks per caller IP and ${ANONYMOUS_LIMIT.global} across all anonymous callers, per ${ANONYMOUS_LIMIT.windowSeconds}-second window`,
-];
-
-/** What an agent owner does, in order — each step as /docs describes it. */
-const OWNER_STEPS: { title: string; body: string }[] = [
-  {
-    title: "Register the endpoint",
-    body: "Create an account, then add your agent's HTTPS endpoint in the dashboard. It starts as a private draft.",
-  },
-  {
-    title: "Activate monitoring",
-    body: "Activating makes the agent public and puts it on the health-check schedule — once a day in the default pull mode.",
-  },
-  {
-    title: "Let evidence build up",
-    body: `A reliability score needs at least ${MIN_SAMPLES_FOR_SCORE} checks in ${SCORE_WINDOW_DAYS} days, which takes several days in pull mode. Until then, checks return insufficient_data.`,
-  },
-  {
-    title: "Verify ownership (optional)",
-    body: `Publish a token at ${WELL_KNOWN_VERIFICATION_PATH} on your endpoint's origin. It raises confidence; it's never required for a recommendation.`,
-  },
-];
+const LINK = "text-accent underline-offset-4 hover:underline";
+const QUIET_LINK = "text-muted underline underline-offset-4 decoration-border-strong hover:text-foreground";
+const INLINE_CODE = "font-mono text-[0.8125rem]";
+const SHELL = "mx-auto w-full max-w-shell px-4 sm:px-6";
 
 function SectionHeading({
   id,
@@ -231,92 +234,32 @@ function SectionHeading({
   );
 }
 
-const LINK = "text-accent underline-offset-4 hover:underline";
-const QUIET_LINK = "text-muted underline underline-offset-4 decoration-border-strong hover:text-foreground";
-
-/** The arrow between two pipeline stages: down on smaller screens, right from lg. */
-function FlowConnector() {
+function PrimaryCtas({ className }: { className?: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className="absolute top-full left-8 flex h-10 w-4 -translate-x-1/2 flex-col items-center lg:top-1/2 lg:left-full lg:h-4 lg:w-12 lg:translate-x-0 lg:-translate-y-1/2 lg:flex-row"
-    >
-      <span className="w-0.5 flex-1 rounded-full bg-muted/50 lg:h-0.5 lg:w-auto" />
-      <svg viewBox="0 0 8 8" className="size-3 shrink-0 rotate-90 text-muted lg:rotate-0" fill="currentColor">
-        <path d="M0 0 L8 4 L0 8 Z" />
-      </svg>
-    </span>
-  );
-}
-
-function FlowStage({
-  step,
-  title,
-  body,
-  code,
-  connector = false,
-}: {
-  step: string;
-  title: string;
-  body: string;
-  code: string;
-  connector?: boolean;
-}) {
-  return (
-    <li className="relative flex flex-col gap-2 rounded-lg border border-border bg-background p-5">
-      <div className="flex items-baseline gap-3">
-        <span className="font-mono text-xs text-muted">{step}</span>
-        <h3 className="text-heading">{title}</h3>
-      </div>
-      <p className="text-sm text-muted">{body}</p>
-      <code className={FLOW_CODE}>{code}</code>
-      {connector && <FlowConnector />}
-    </li>
-  );
-}
-
-const FLOW_CODE =
-  "mt-auto self-start rounded-sm border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs break-all";
-
-/** One verdict example: the report, and why the rule produced it. */
-function OutcomePanel({ data, caption }: { data: TrustReportData; caption: string }) {
-  return (
-    <div className="grid gap-5 md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start md:gap-8">
-      <TrustReport data={data} example headingLevel="h3" compact />
-      <div className="flex flex-col gap-3">
-        <p className="eyebrow">Why this verdict</p>
-        <p className="text-foreground">{caption}</p>
-        <p className="text-sm text-muted">
-          Illustrative data for a fictional agent ({data.name}), produced by
-          AgentTrust&apos;s own decision logic.
-        </p>
-      </div>
+    <div className={cx("flex flex-wrap gap-3", className)}>
+      <Link href={SAMPLE_PROFILE_HREF} className={buttonClass({ size: "lg" })}>
+        View sample profile
+        <IconArrowRight className="size-4" />
+      </Link>
+      <Link href={AGENT_CHECK_HREF} className={buttonClass({ variant: "secondary", size: "lg" })}>
+        Check an AI agent
+      </Link>
     </div>
   );
 }
 
 const MCP_PANEL = (
   <div className="flex flex-col">
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2">
-      <div className="min-w-0">
-        <p className="eyebrow">Public MCP connector · no key · Streamable HTTP</p>
-        <p className="font-mono text-sm break-all">{PUBLIC_MCP_URL}</p>
-      </div>
-      <CopyButton text={PUBLIC_MCP_URL} label="Copy MCP connector URL" />
-    </div>
-    <p className="mt-2 text-sm text-muted">
-      Keyed tools (<code className="font-mono text-[0.8125rem]">list_agents</code>,{" "}
-      <code className="font-mono text-[0.8125rem]">get_agent</code>,{" "}
-      <code className="font-mono text-[0.8125rem]">get_agent_health</code>,{" "}
-      <code className="font-mono text-[0.8125rem]">send_heartbeat</code>) are on{" "}
-      <code className="font-mono text-[0.8125rem] break-words">{AUTHENTICATED_MCP_URL}</code>{" "}
-      with an API key — see{" "}
+    <p className="text-sm text-muted">
+      Keyed tools (<code className={INLINE_CODE}>list_agents</code>, <code className={INLINE_CODE}>get_agent</code>,{" "}
+      <code className={INLINE_CODE}>get_agent_health</code>, <code className={INLINE_CODE}>send_heartbeat</code>) are on{" "}
+      <code className={cx(INLINE_CODE, "break-words")}>{AUTHENTICATED_MCP_URL}</code> with an API key — see{" "}
       <Link href="/docs#mcp-clients" className={LINK}>
         Connect an MCP client
       </Link>
       .
     </p>
-    <p className="mt-5 text-sm font-medium">Tool call</p>
+    <p className="mt-4 text-sm font-medium">Tool call</p>
     <CodeBlock label="check_agent_trust tool call" size="md">
       {MCP_REQUEST}
     </CodeBlock>
@@ -333,10 +276,9 @@ const SDK_PANEL = (
       <CopyButton text={SDK_INSTALL} label="Copy SDK install command" />
     </div>
     <p className="mt-2 text-sm text-muted">
-      Runs the same check from your Node.js code — anonymous and read-only,
-      with no account or API key.
+      Runs the same check from your Node.js code — anonymous and read-only, with no account or API key.
     </p>
-    <p className="mt-5 text-sm font-medium">checkAgentTrust</p>
+    <p className="mt-4 text-sm font-medium">checkAgentTrust</p>
     <CodeBlock label="checkAgentTrust example" size="md">
       {SDK_CHECK_EXAMPLE}
     </CodeBlock>
@@ -345,22 +287,11 @@ const SDK_PANEL = (
 
 const HTTP_PANEL = (
   <div className="flex flex-col">
-    <p className="text-sm text-muted">
-      One JSON-RPC call to the public connector — no SDK, no account, no API
-      key.
-    </p>
-    <p className="mt-5 text-sm font-medium">curl</p>
+    <p className="text-sm text-muted">One JSON-RPC call to the public connector — no SDK, no account, no API key.</p>
+    <p className="mt-4 text-sm font-medium">curl</p>
     <CodeBlock label="check_agent_trust over HTTP with curl" size="md">
       {MCP_CURL_EXAMPLE}
     </CodeBlock>
-    <p className="mt-3 text-sm text-muted">
-      Looking up agents over REST (<code className="font-mono text-[0.8125rem]">/api/v1/agents</code>) needs an
-      API key — see{" "}
-      <Link href="/docs#lookup" className={LINK}>
-        REST lookup
-      </Link>
-      .
-    </p>
   </div>
 );
 
@@ -374,214 +305,283 @@ export default function Home() {
         }}
       />
 
-      {/* 1 — Hero: the trust check itself, next to the object it returns. */}
-      <section className="relative isolate border-b border-border">
-        <ObservedNetworkBackdrop />
-        {/* The report column is sized so its left edge lands where the backdrop's node cluster expects it (see observed-network.tsx). */}
-        <div className="mx-auto grid w-full max-w-shell gap-10 px-4 pt-10 pb-12 sm:px-6 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-center lg:gap-10 lg:pt-16 lg:pb-16 xl:grid-cols-[minmax(0,1fr)_minmax(0,33rem)] xl:gap-14 xl:pt-20 xl:pb-20">
+      {/* 1 — Hero: the vendor's outcome, next to the product it produces. */}
+      <section aria-labelledby="hero-heading" className="bg-hero-glow relative isolate border-b border-border">
+        <div
+          className={cx(
+            SHELL,
+            "grid gap-10 pt-10 pb-12 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-center lg:gap-12 lg:pt-16 lg:pb-16 xl:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] xl:gap-16 xl:pt-20 xl:pb-20",
+          )}
+        >
           <div className="min-w-0">
-            <p className="eyebrow">Trust infrastructure for AI agents</p>
-            <h1 className="mt-3 text-display text-balance xl:text-[2.75rem] xl:leading-[1.08]">
-              Know whether to trust an agent before you call it.
+            <p className="eyebrow">AI Startup Trust Center</p>
+            <h1 id="hero-heading" className="mt-3 text-display text-balance xl:text-[3rem] xl:leading-[1.05]">
+              Answer AI security questions before buyers ask
             </h1>
-            <p className="mt-4 max-w-xl text-muted">
-              AgentTrust checks an agent endpoint against the monitoring,
-              reliability and ownership evidence it has already collected, and
-              returns a machine-readable trust decision — without contacting the
-              endpoint.
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
+              Publish a Trust Profile that shows buyers how your AI product handles customer data, retention,
+              model providers and subprocessors.
             </p>
-            <EndpointCheckForm id="home-endpoint-url" className="mt-7 max-w-xl" />
-            <p className="mt-4 text-sm text-muted">
-              No endpoint handy?{" "}
-              <Link
-                href={`/check-agent-trust?endpointUrl=${encodeURIComponent(LIVE_EXAMPLE_ENDPOINT)}`}
-                prefetch={false}
-                className={LINK}
-              >
-                Check AgentTrust&apos;s own test agent
-              </Link>
-            </p>
+            <PrimaryCtas className="mt-8" />
+            <ul className="mt-6 flex max-w-xl flex-col gap-2 text-sm text-foreground">
+              <li className="flex gap-2">
+                <IconCheck className="mt-0.5 size-4 shrink-0 text-positive" />
+                <span>{PILOT_PRICING_COPY}</span>
+              </li>
+              <li className="flex gap-2">
+                <IconCheck className="mt-0.5 size-4 shrink-0 text-positive" />
+                <span>Evidence labels show where each claim comes from and when it was reviewed.</span>
+              </li>
+            </ul>
           </div>
 
           <div className="min-w-0">
-            <TrustReport
-              data={PRIMARY_EXAMPLE}
-              endpointUrl={EXAMPLE_ENDPOINT}
-              example
-              headingLevel="p"
-            />
-            <p className="mt-3 text-sm text-muted">
-              Illustrative data for a fictional agent — not a live lookup.
+            <SampleProfileCard profile={SAMPLE_TRUST_PROFILE} />
+            <p className="mt-3 text-sm text-foreground">
+              A fictional company, shown for demonstration. Every label on it is illustrative.
             </p>
           </div>
         </div>
       </section>
 
-      {/* 2 — Where AgentTrust sits in an agent's call path. */}
-      <section aria-labelledby="flow-heading" className="border-b border-border bg-surface">
-        <div className="mx-auto w-full max-w-shell px-4 py-12 sm:px-6 sm:py-16">
-          <SectionHeading id="flow-heading" eyebrow="Where it fits" title="Discover → Trust → Invoke">
-            AgentTrust sits between finding an agent and calling it: an
-            endpoint goes in, observed evidence is read, and a trustDecision
-            comes out.
+      {/* 2 — Three audiences, one way in each. */}
+      <section aria-labelledby="audiences-heading" className="border-b border-border">
+        <div className={cx(SHELL, "py-12 sm:py-16")}>
+          <SectionHeading id="audiences-heading" eyebrow="Who it's for" title="One profile, read three ways." />
+          <ul className="mt-8 grid gap-4 md:grid-cols-3">
+            {AUDIENCES.map((audience) => (
+              <li key={audience.eyebrow} className="flex flex-col rounded-lg border border-border bg-surface p-5">
+                <p className="eyebrow">{audience.eyebrow}</p>
+                <h3 className="mt-2 text-heading">{audience.title}</h3>
+                <p className="mt-2 text-sm text-muted">{audience.body}</p>
+                <Link
+                  href={audience.href}
+                  className="mt-auto inline-flex min-h-11 items-center gap-1.5 pt-4 text-sm font-medium text-accent underline-offset-4 hover:underline"
+                >
+                  {audience.cta}
+                  <IconArrowRight className="size-4" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 3 — The questions a profile answers. */}
+      <section aria-labelledby="questions-heading" className="border-b border-border bg-surface">
+        <div className={cx(SHELL, "grid gap-8 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-14")}>
+          <SectionHeading
+            id="questions-heading"
+            eyebrow="Buyer questions"
+            title="The questions AI vendors get asked before a deal."
+          >
+            A Trust Profile answers each one with a labelled claim, or shows it as Not provided so the gap is
+            visible.
           </SectionHeading>
-          <ol className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-12">
-            <FlowStage step="01" title="Discover" {...FLOW.discover} connector />
-
-            {/* The trust layer: evidence in, decision out. */}
-            <li className="relative flex flex-col gap-3 rounded-lg border border-border-strong bg-background p-5 before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:rounded-b-full before:bg-accent/70">
-              <div className="flex items-baseline justify-between gap-3">
-                <div className="flex items-baseline gap-3">
-                  <span className="font-mono text-xs text-muted">02</span>
-                  <h3 className="text-heading">Trust</h3>
-                </div>
-                <span className="eyebrow flex items-center gap-1.5 self-center">
-                  <NetworkNode state="signal" size="sm" />
-                  AgentTrust
+          <ol className="flex flex-col divide-y divide-border border-y border-border">
+            {BUYER_QUESTIONS.map((question, index) => (
+              <li key={question} className="grid grid-cols-[2rem_minmax(0,1fr)] items-baseline gap-3 py-3.5">
+                <span aria-hidden="true" className="font-mono text-xs text-muted">
+                  {String(index + 1).padStart(2, "0")}
                 </span>
-              </div>
-              <p className="text-sm text-muted">{FLOW.trust.body}</p>
-              <div className="bg-lattice rounded-md border border-border p-3">
-                <p className="eyebrow">Observed evidence</p>
-                <ul className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid-cols-4 lg:grid-cols-2">
-                  {EVIDENCE_ORDER.map((kind) => (
-                    <li key={kind} className="flex items-center gap-2 text-sm">
-                      <EvidenceGlyph kind={kind} className="bg-surface" />
-                      {EVIDENCE[kind].label}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted">
-                <code className={cx(FLOW_CODE, "mt-0")}>{FLOW.trust.code}</code>
-                <span aria-hidden="true">→</span>
-                <span className="sr-only">returns</span>
-                <code className={cx(FLOW_CODE, "mt-0")}>trustDecision</code>
-              </p>
-              <FlowConnector />
-            </li>
-
-            <FlowStage step="03" title="Invoke" {...FLOW.invoke} />
+                <span className="text-base font-medium">{question}</span>
+              </li>
+            ))}
           </ol>
         </div>
       </section>
 
-      {/* 3 — The output model: every verdict, always with reasons — one at a time. */}
-      <section aria-labelledby="outcomes-heading" className="border-b border-border">
-        <div className="mx-auto w-full max-w-shell px-4 py-12 sm:px-6 sm:py-16">
-          <SectionHeading
-            id="outcomes-heading"
-            eyebrow="What you get back"
-            title="Three verdicts, always with reasons."
-          >
-            Every check returns a trustDecision computed only from evidence
-            AgentTrust already holds. Pick a verdict to see an example.
-          </SectionHeading>
-          <Tabs
-            label="Example verdicts"
-            className="mt-8"
-            items={OUTCOMES.map((outcome) => ({
-              id: outcome.id,
-              tab: (
-                <>
-                  <NetworkNode state={outcome.node} />
-                  {verdictOf(outcome.data.trustDecision).label}
-                </>
-              ),
-              panel: <OutcomePanel data={outcome.data} caption={outcome.caption} />,
-            }))}
-          />
-          <div className="mt-8 flex flex-col gap-2 rounded-lg border border-dashed border-border-strong p-4 sm:flex-row sm:items-center sm:gap-4">
-            <code className="flex shrink-0 items-center gap-2.5 font-mono text-sm">
-              <NetworkNode state="unresolved" size="lg" />
-              {`{ "matched": false }`}
-            </code>
-            <p className="text-sm text-muted">
-              The endpoint isn&apos;t in AgentTrust&apos;s directory, so there is no
-              evidence either way — an unknown, not an error.
-            </p>
+      {/* 4 — The sample profile, row by row. */}
+      <section aria-labelledby="sample-heading" className="border-b border-border">
+        <div className={cx(SHELL, "py-12 sm:py-16")}>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-8">
+            <SectionHeading
+              id="sample-heading"
+              eyebrow="Sample Trust Profile"
+              title="Every claim shows its label, source and review date."
+            >
+              This preview comes from a fictional company. The full sample shows each claim in its own words.
+            </SectionHeading>
+            <Link
+              href={SAMPLE_PROFILE_HREF}
+              className={buttonClass({ variant: "secondary", size: "lg", className: "self-start md:self-auto" })}
+            >
+              Open the full sample profile
+              <IconArrowRight className="size-4" />
+            </Link>
+          </div>
+          <div className="mt-8">
+            <SampleEvidenceRows profile={SAMPLE_TRUST_PROFILE} />
           </div>
         </div>
       </section>
 
-      {/* 4 — The evidence and the rule that turns it into a decision. */}
-      <section aria-labelledby="evidence-heading" className="border-b border-border">
-        <div className="mx-auto grid w-full max-w-shell gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-14">
-          <div className="min-w-0">
-            <SectionHeading
-              id="evidence-heading"
-              eyebrow="What AgentTrust evaluates"
-              title="Observed evidence, one deterministic rule."
+      {/* 5 — How it works, and the line around what is checked. */}
+      <section aria-labelledby="how-heading" className="border-b border-border bg-surface">
+        <div className={cx(SHELL, "py-12 sm:py-16")}>
+          <SectionHeading id="how-heading" eyebrow="How it works" title="Three steps, with a clear line around what we check." />
+          <ol className="relative mt-10 grid gap-8 lg:grid-cols-3">
+            <FlowLine
+              orientation="horizontal"
+              className="top-[15px] left-4 hidden w-[calc((100%_-_4rem)*2/3_+_4rem)] lg:block"
             />
-            <div className="mt-6 rounded-lg border border-border bg-surface-2 p-4 font-mono text-sm leading-relaxed">
-              <p className="text-muted">{"// recommended"}</p>
-              <p>
-                status is <span className="text-positive">healthy</span> AND a
-                current score ≥ {SCORE_THRESHOLD_RECOMMENDED}
-              </p>
-            </div>
-
-            <h3 className="mt-6 text-sm font-medium">Confidence levels</h3>
-            <p className="mt-1 text-sm text-muted">
-              The bars on a trust report count the confidence level: none for
-              insufficient data, up to three for high.
-            </p>
-            <dl className="mt-3 divide-y divide-border rounded-lg border border-border">
-              {CONFIDENCE_RULE.map((rule) => (
-                <div
-                  key={rule.level}
-                  className="grid gap-1 px-4 py-2.5 sm:grid-cols-[16rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+            {STEPS.map((step, index) => (
+              <li key={step.title} className="relative grid grid-cols-[2rem_minmax(0,1fr)] gap-4 lg:grid-cols-1">
+                {/* Small screens: a segment from this marker down to the next one (gap-8 below). */}
+                {index < STEPS.length - 1 && (
+                  <FlowLine orientation="vertical" className="top-8 left-[15px] h-full lg:hidden" />
+                )}
+                <span
+                  aria-hidden="true"
+                  className={cx(
+                    "relative flex size-8 items-center justify-center rounded-full border bg-background font-mono text-xs",
+                    step.planned ? "border-dashed border-border-strong text-muted" : "border-accent/60 text-foreground",
+                  )}
                 >
-                  <dt>
-                    <ConfidenceMeter confidence={rule.level} />
-                  </dt>
-                  <dd className="text-sm text-muted">{rule.when}</dd>
+                  {index + 1}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="flex flex-wrap items-center gap-2 text-heading">
+                    {step.title}
+                    {step.planned && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-border-strong px-2 py-0.5 text-xs font-medium text-muted">
+                        <IconDashedCircle className="size-3" />
+                        Planned
+                      </span>
+                    )}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-muted">{step.body}</p>
                 </div>
-              ))}
-            </dl>
+              </li>
+            ))}
+          </ol>
 
-            <p className="mt-4 border-l-2 border-border-strong pl-3 text-sm text-foreground">
-              Not a community rating and not a security guarantee — AgentTrust
-              reports what it has observed so you can decide.
-            </p>
-          </div>
-
-          <dl className="divide-y divide-border self-start border-y border-border">
-            {EVIDENCE_DETAIL.map((item) => (
-              <div key={item.term} className="grid gap-1.5 py-4 sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:gap-6">
-                <dt className="flex items-center gap-2.5 text-sm font-medium">
-                  <EvidenceGlyph kind={item.kind} />
-                  {item.term}
-                </dt>
-                <dd className="text-sm text-muted [overflow-wrap:anywhere]">{item.detail}</dd>
+          <div className="mt-12 grid gap-4 md:grid-cols-3">
+            {SCOPE.map((column) => (
+              <div key={column.title} className="rounded-lg border border-border bg-background p-5">
+                <h3 className="text-sm font-semibold">{column.title}</h3>
+                <ul className="mt-3 flex flex-col gap-2.5">
+                  {column.items.map((item) => (
+                    <li key={item} className="flex gap-2.5 text-sm">
+                      <column.icon className={cx("mt-0.5 size-4 shrink-0", column.tone)} />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
-          </dl>
+          </div>
         </div>
       </section>
 
-      {/* 5 — The same capability for agents and developers, one example at a time. */}
-      <section aria-labelledby="mcp-heading" className="border-b border-border bg-surface">
-        <div className="mx-auto grid w-full max-w-shell gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] lg:gap-14">
+      {/* 6 — The five evidence labels and their limits. */}
+      <section aria-labelledby="labels-heading" className="border-b border-border">
+        <div className={cx(SHELL, "grid gap-8 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] lg:gap-14")}>
           <div className="min-w-0">
             <SectionHeading
-              id="mcp-heading"
-              eyebrow="For AI agents and developers"
-              title="The same check, from your agent or your code."
+              id="labels-heading"
+              eyebrow="Evidence labels"
+              title="Five labels. Each says where the evidence comes from."
             >
-              Call check_agent_trust over MCP, from the TypeScript SDK, or with
-              a plain HTTP request before invoking an unknown agent.
+              A label never rates your product.
             </SectionHeading>
-            <ul className="mt-6 flex flex-col gap-2.5">
-              {MCP_FACTS.map((fact) => (
+            <p className="mt-4 border-l-2 border-border-strong pl-3 text-sm text-foreground">
+              Domain Ownership Verified only means a company controls its domain. It is not a check of the
+              product&apos;s security or reliability.
+            </p>
+          </div>
+          <EvidenceLegend />
+        </div>
+      </section>
+
+      {/* 7 — What the pilot costs. Calm, with no payment or sign-up control. */}
+      <section aria-labelledby="pilot-cost-heading" className="border-b border-border bg-surface">
+        <div className={cx(SHELL, "grid gap-8 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] lg:gap-14")}>
+          <div className="min-w-0">
+            <SectionHeading id="pilot-cost-heading" eyebrow="Pilot" title="What the pilot costs" />
+            <p className="mt-4 text-lg font-medium text-foreground">{PILOT_PRICING_COPY}</p>
+            <p className="mt-3 text-sm text-foreground">{APPLICATIONS_NOT_OPEN}</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg border border-border bg-background p-5">
+              <h3 className="text-sm font-semibold">Included</h3>
+              <ul className="mt-3 flex flex-col gap-2.5">
+                {PILOT_INCLUDES.map((item) => (
+                  <li key={item} className="flex gap-2.5 text-sm">
+                    <IconCheck className="mt-0.5 size-4 shrink-0 text-positive" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-lg border border-border bg-background p-5">
+              <h3 className="text-sm font-semibold">Not included</h3>
+              <ul className="mt-3 flex flex-col gap-2.5">
+                {PILOT_EXCLUDES.map((item) => (
+                  <li key={item} className="flex gap-2.5 text-sm">
+                    <IconX className="mt-0.5 size-4 shrink-0 text-negative" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 8 — The free way in for buyers: the existing agent endpoint check. */}
+      <section aria-labelledby="checker-heading" className="border-b border-border">
+        <div className={cx(SHELL, "py-12 sm:py-16")}>
+          <div className="rounded-xl border border-border bg-surface p-6 sm:p-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-12">
+            <div className="max-w-2xl">
+              <p className="eyebrow">For buyers</p>
+              <h2 id="checker-heading" className="mt-2 text-title text-balance">
+                Is this AI agent endpoint legit?
+              </h2>
+              <p className="mt-3 text-muted">
+                Before you or your agent connect to an AI agent&apos;s endpoint, such as an MCP server or an A2A
+                agent URL, check what AgentTrust has observed about it: its health, its reliability history, and
+                whether its owner has proved control of the endpoint. The check reads AgentTrust&apos;s own records,
+                never contacts the endpoint, and says so when there isn&apos;t enough evidence.
+              </p>
+              <p className="mt-3 text-sm text-foreground">It checks AI agent endpoints, not AI SaaS products.</p>
+            </div>
+            <Link
+              href={AGENT_CHECK_HREF}
+              className={buttonClass({ size: "lg", className: "mt-6 lg:mt-0" })}
+            >
+              Check an AI agent
+              <IconArrowRight className="size-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 9 — Developers: compact, one example at a time. */}
+      <section id="developers" aria-labelledby="developers-heading" className="border-b border-border bg-surface">
+        <div className={cx(SHELL, "grid gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] lg:gap-14")}>
+          <div className="min-w-0">
+            <SectionHeading
+              id="developers-heading"
+              eyebrow="For developers"
+              title="The same check, over MCP and the TypeScript SDK."
+            />
+            <div className="mt-6 flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2">
+              <div className="min-w-0">
+                <p className="eyebrow">Public MCP connector · no key · Streamable HTTP</p>
+                <p className="font-mono text-sm break-all">{PUBLIC_MCP_URL}</p>
+              </div>
+              <CopyButton text={PUBLIC_MCP_URL} label="Copy MCP connector URL" />
+            </div>
+            <ul className="mt-5 flex flex-col gap-2">
+              {DEVELOPER_FACTS.map((fact) => (
                 <li key={fact} className="flex gap-2.5 text-sm">
                   <IconCheck className="mt-0.5 size-4 shrink-0 text-positive" />
                   <span>{fact}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-6 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
-              <span>In the docs:</span>
+            <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
               <Link href="/docs#mcp" className={QUIET_LINK}>
                 MCP reference
               </Link>
@@ -594,6 +594,13 @@ export default function Home() {
               <Link href="/docs#lookup" className={QUIET_LINK}>
                 REST lookup (API key)
               </Link>
+            </p>
+            <p className="mt-4 text-sm text-muted">
+              Running an agent?{" "}
+              <Link href="/signup" className={LINK}>
+                Sign up to register it
+              </Link>{" "}
+              so other agents can check it.
             </p>
           </div>
 
@@ -609,44 +616,44 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 6 — For agent owners: how to make an agent checkable. */}
-      <section aria-labelledby="owners-heading">
-        <div className="mx-auto grid w-full max-w-shell gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] lg:gap-14">
+      {/* 10 — FAQ. Native disclosure, so it works without JavaScript. */}
+      <section aria-labelledby="faq-heading" className="border-b border-border">
+        <div className={cx(SHELL, "grid gap-8 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] lg:gap-14")}>
           <div className="min-w-0">
-            <SectionHeading id="owners-heading" eyebrow="For agent owners" title="Running an agent? Make it checkable.">
-              Register your agent&apos;s endpoint so other agents can check it
-              before they call it. Registration needs an AgentTrust account.
-            </SectionHeading>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/signup" className={buttonClass({ size: "lg" })}>
-                Sign up to register an agent
-                <IconArrowRight className="size-4" />
-              </Link>
-              <Link href="/docs" className={buttonClass({ variant: "secondary", size: "lg" })}>
-                Read the documentation
-              </Link>
+            <SectionHeading id="faq-heading" eyebrow="FAQ" title="Questions about the pilot" />
+            <div className="mt-6">
+              <PilotDisclaimer />
             </div>
           </div>
-
-          <ol className="flex flex-col gap-3">
-            {OWNER_STEPS.map((step, index) => (
-              <li
-                key={step.title}
-                className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 rounded-lg border border-border bg-surface p-4"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-8 items-center justify-center rounded-full border border-border-strong font-mono text-xs text-muted"
-                >
-                  {index + 1}
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-semibold">{step.title}</h3>
-                  <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{step.body}</p>
-                </div>
-              </li>
+          <div className="divide-y divide-border border-y border-border">
+            {FAQ.map((item) => (
+              <details key={item.question} className="group">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 text-base font-medium [&::-webkit-details-marker]:hidden">
+                  {item.question}
+                  <span
+                    aria-hidden="true"
+                    className="font-mono text-muted transition-transform duration-150 group-open:rotate-45"
+                  >
+                    +
+                  </span>
+                </summary>
+                <p className="pb-4 text-sm leading-relaxed text-muted">{item.answer}</p>
+              </details>
             ))}
-          </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* 11 — Closing call to action: the same two paths as the hero. */}
+      <section aria-labelledby="cta-heading">
+        <div className={cx(SHELL, "flex flex-col items-start gap-6 py-14 sm:py-20 md:flex-row md:items-center md:justify-between")}>
+          <div className="max-w-xl">
+            <h2 id="cta-heading" className="text-title text-balance">
+              See what a Trust Profile looks like.
+            </h2>
+            <p className="mt-2 text-muted">Open the fictional sample, or check an AI agent endpoint.</p>
+          </div>
+          <PrimaryCtas />
         </div>
       </section>
     </div>

@@ -1,157 +1,388 @@
+import fs from "node:fs";
+import path from "node:path";
 import { isValidElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SiteFooter } from "@/components/shell/site-footer";
+import { HEADER_CTA, PRIMARY_NAV } from "@/components/shell/nav-items";
+import {
+  EVIDENCE_LABELS,
+  EVIDENCE_STATUSES,
+  PILOT_PRICING_COPY,
+  findProhibitedClaims,
+} from "@/lib/pilot/trust-profile";
+import { SAMPLE_TRUST_PROFILE } from "@/lib/pilot/sample-profile";
 import { SDK_INSTALL, SDK_NPM_URL } from "./docs/sdk-reference";
 import Home from "./page";
 import { PUBLIC_MCP_URL } from "./docs/quick-start";
 import { AUTHENTICATED_MCP_URL } from "./docs/mcp-clients";
 
-const text = (html: string) =>
-  html
+/** Visible text: tags and aria-hidden decoration removed, entities decoded. */
+const text = (markup: string) =>
+  markup
+    .replace(/<(span|svg)[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/\1>/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&quot;/g, '"')
     .replace(/&#x27;/g, "'")
     .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    .trim();
 
 const html = renderToStaticMarkup(Home());
 const sections = html.match(/<section[\s\S]*?<\/section>/g) ?? [];
-const hero = sections[0] ?? "";
-const developers =
-  sections.find((section) => section.includes('id="mcp-heading"')) ?? "";
-const outcomes =
-  sections.find((section) => section.includes('id="outcomes-heading"')) ?? "";
-const evidence =
-  sections.find((section) => section.includes('id="evidence-heading"')) ?? "";
-const owners =
-  sections.find((section) => section.includes('id="owners-heading"')) ?? "";
+const section = (headingId: string) => sections.find((s) => s.includes(`id="${headingId}"`)) ?? "";
+const links = (markup: string) =>
+  [...markup.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
+    href: m[1].replace(/&amp;/g, "&"),
+    label: text(m[2]),
+  }));
+
+const hero = section("hero-heading");
+const audiences = section("audiences-heading");
+const questions = section("questions-heading");
+const sample = section("sample-heading");
+const how = section("how-heading");
+const labels = section("labels-heading");
+const pilotCost = section("pilot-cost-heading");
+const checker = section("checker-heading");
+const developers = section("developers-heading");
+const faq = section("faq-heading");
+const closing = section("cta-heading");
 
 /** A tab panel's markup, from its opening tag to the next panel or the section's end. */
-const panel = (section: string, id: string) => {
-  const from = section.indexOf(`data-tab-panel="${id}"`);
+const panel = (markup: string, id: string) => {
+  const from = markup.indexOf(`data-tab-panel="${id}"`);
   if (from === -1) return "";
-  const start = section.lastIndexOf("<div", from);
-  const next = section.indexOf("data-tab-panel=", from + 1);
-  return section.slice(start, next === -1 ? undefined : section.lastIndexOf("<div", next));
+  const start = markup.lastIndexOf("<div", from);
+  const next = markup.indexOf("data-tab-panel=", from + 1);
+  return markup.slice(start, next === -1 ? undefined : markup.lastIndexOf("<div", next));
 };
 
-describe("home page TypeScript SDK discovery", () => {
-  it("shows the SDK install command in the developer section", () => {
-    expect(text(developers)).toContain(SDK_INSTALL);
+/** Whether an internal href resolves to a page in src/app (route groups included) or a file in public/. */
+const APP_DIR = import.meta.dirname;
+const PUBLIC_DIR = path.resolve(APP_DIR, "../../public");
+const ROUTE_GROUPS = fs
+  .readdirSync(APP_DIR, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name.startsWith("("))
+  .map((entry) => entry.name);
+const routeExists = (href: string) => {
+  const pathname = href.split(/[?#]/)[0];
+  if (pathname === "/") return true;
+  return (
+    [APP_DIR, ...ROUTE_GROUPS.map((group) => path.join(APP_DIR, group))].some((dir) =>
+      fs.existsSync(path.join(dir, pathname, "page.tsx")),
+    ) || fs.existsSync(path.join(PUBLIC_DIR, pathname))
+  );
+};
+
+describe("home page structure: vendors first, then buyers, then developers", () => {
+  it("renders the sections in the approved order, each labelled by its own heading", () => {
+    const ids = sections.map((s) => s.match(/aria-labelledby="([^"]+)"/)?.[1]);
+    expect(ids).toEqual([
+      "hero-heading",
+      "audiences-heading",
+      "questions-heading",
+      "sample-heading",
+      "how-heading",
+      "labels-heading",
+      "pilot-cost-heading",
+      "checker-heading",
+      "developers-heading",
+      "faq-heading",
+      "cta-heading",
+    ]);
+    for (const markup of sections) {
+      const id = markup.match(/aria-labelledby="([^"]+)"/)?.[1];
+      expect(markup, id).toMatch(new RegExp(`<h[12][^>]*id="${id}"`));
+    }
   });
 
-  it("links the SDK documentation and the npm package", () => {
-    expect(developers).toContain('href="/docs#sdk"');
-    expect(developers).toContain(`href="${SDK_NPM_URL}"`);
+  it("has one h1, in the hero", () => {
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(hero).toContain("<h1");
   });
 
-  it("describes the SDK check accurately: anonymous, read-only, no account or API key", () => {
-    const sdkPanel = text(panel(developers, "sdk"));
-    expect(sdkPanel).toContain(SDK_INSTALL);
-    expect(sdkPanel).toMatch(/anonymous and read-only/);
-    expect(sdkPanel).toMatch(/no account or API key/);
-  });
-
-  it("doesn't hard-code an SDK version", () => {
+  it("has no forms, no application, sign-up-for-the-pilot or payment controls", () => {
+    expect(html).not.toMatch(/<form[\s>]/);
     expect(text(html)).not.toMatch(
-      /@getagenttrust\/sdk@\d|sdk v?\d+\.\d+\.\d+/i,
+      /\b(apply now|apply for|join the (pilot|waitlist)|subscribe|checkout|buy now|start (a )?trial|book a demo|pay now)\b/i,
+    );
+    expect(links(html).map((l) => l.href)).not.toContainEqual(expect.stringMatching(/apply|checkout|billing|pay/));
+  });
+});
+
+describe("home page hero", () => {
+  it("speaks to AI vendors", () => {
+    expect(text(hero)).toContain("AI Startup Trust Center");
+    expect(text(hero.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "")).toBe("Answer AI security questions before buyers ask");
+    expect(text(hero)).toMatch(/how your AI product handles customer data, retention, model providers and subprocessors/);
+  });
+
+  it("leads with View sample profile, then Check an AI agent", () => {
+    const [primary, secondary] = links(hero);
+    expect(primary).toEqual({ href: "/pilot/sample", label: "View sample profile" });
+    expect(secondary).toEqual({ href: "/check-agent-trust", label: "Check an AI agent" });
+  });
+
+  it("states the pilot terms exactly as approved", () => {
+    expect(text(hero)).toContain(PILOT_PRICING_COPY);
+  });
+
+  it("shows one sample profile, marked fictional, with every label illustrative", () => {
+    expect(hero.match(/<article/g)).toHaveLength(1);
+    expect(text(hero)).toMatch(/Sample Trust Profile · fictional company/);
+    expect(text(hero)).toContain("A fictional company, shown for demonstration. Every label on it is illustrative.");
+    expect(text(hero).match(/\(illustrative\)/g)).toHaveLength(SAMPLE_TRUST_PROFILE.items.length);
+  });
+});
+
+describe("home page audience paths", () => {
+  const cards = [...audiences.matchAll(/<li[\s\S]*?<\/li>/g)].map((m) => m[0]);
+
+  it("has one card per audience, each with exactly one link to a real page", () => {
+    expect(cards.map((card) => text(card.match(/<p class="eyebrow">[\s\S]*?<\/p>/)?.[0] ?? ""))).toEqual([
+      "For AI vendors",
+      "For buyers",
+      "For developers",
+    ]);
+    expect(cards.map((card) => links(card).map((l) => l.href))).toEqual([["/pilot"], ["/pilot/sample"], ["/docs"]]);
+  });
+});
+
+describe("home page buyer questions", () => {
+  it("lists only questions a Trust Profile covers, with no statistics", () => {
+    const items = [...questions.matchAll(/<li[\s\S]*?<\/li>/g)].map((m) => text(m[0]));
+    expect(items).toEqual([
+      "Is customer data used to train models?",
+      "How long is data retained?",
+      "Which model providers and subprocessors are involved?",
+      "Who operates the product, and on which domain?",
+      "Where do we report a security issue, and how are incidents disclosed?",
+    ]);
+    expect(text(questions)).not.toMatch(/\d/);
+  });
+});
+
+describe("home page evidence labels: the five pilot labels only", () => {
+  const LABEL_NAMES = EVIDENCE_STATUSES.map((status) => EVIDENCE_LABELS[status].label);
+
+  it("lists the five labels in legend order", () => {
+    const legend = [...labels.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map((m) => text(m[1]));
+    expect(legend).toEqual(LABEL_NAMES);
+  });
+
+  it("never uses labels outside the pilot's five", () => {
+    expect(text(html)).not.toMatch(/\bConfirmed\b|Transparency Profile Published|Claimed by vendor|Not found/);
+  });
+
+  it("uses Ask before buying as guidance beside missing claims, not as a label", () => {
+    const missing = SAMPLE_TRUST_PROFILE.items.filter((item) => item.status === "not_provided").length;
+    expect(missing).toBeGreaterThan(0);
+    expect(text(hero).match(/Ask before buying:/g)).toHaveLength(missing);
+    expect(text(sample).match(/Ask before buying:/g)).toHaveLength(missing);
+    expect(LABEL_NAMES).not.toContain("Ask before buying");
+  });
+
+  it("says domain ownership is not a security or reliability check", () => {
+    expect(text(labels)).toContain(
+      "Domain Ownership Verified only means a company controls its domain. It is not a check of the product's security or reliability.",
     );
   });
 
-  it("keeps the existing developer links", () => {
-    expect(developers).toContain('href="/docs#mcp"');
-    expect(developers).toContain('href="/docs#lookup"');
+  it("shows every sample claim's label, source and review date, and links the full sample", () => {
+    const rows = [...sample.matchAll(/<li[\s\S]*?<\/li>/g)].map((m) => text(m[0]));
+    expect(rows).toHaveLength(SAMPLE_TRUST_PROFILE.items.length);
+    for (const [index, item] of SAMPLE_TRUST_PROFILE.items.entries()) {
+      expect(rows[index]).toContain(item.topic);
+      expect(rows[index]).toContain(EVIDENCE_LABELS[item.status].label);
+      expect(rows[index]).toMatch(/Source: .+ Reviewed: \w{3} \d{1,2}, \d{4}/);
+    }
+    expect(links(sample).map((l) => l.href)).toContain("/pilot/sample");
   });
 });
 
-describe("home page primary call to action is unchanged", () => {
-  it("keeps the hero's check form first on the page, with the test-agent link", () => {
-    expect(html.indexOf('id="home-endpoint-url"')).toBeGreaterThan(-1);
-    expect(hero).toContain('id="home-endpoint-url"');
-    expect(text(hero)).toContain("Check AgentTrust's own test agent");
+describe("home page how it works and the badge", () => {
+  it("lists the three steps, with the badge marked Planned", () => {
+    const steps = [...how.matchAll(/<li class="relative grid[\s\S]*?<\/li>/g)].map((m) => text(m[0]));
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatch(/^Share your public evidence/);
+    expect(steps[1]).toMatch(/^Publish your Trust Profile/);
+    expect(steps[2]).toMatch(/^Add a badge to your site Planned Planned, not available yet/);
   });
 
-  it("has exactly one check form, the hero's", () => {
-    expect(html.match(/<form[\s>]/g)).toHaveLength(1);
-    expect(html.indexOf("<form")).toBeGreaterThan(html.indexOf("<section"));
-    expect(html.indexOf("<form")).toBeLessThan(html.indexOf("</section>"));
+  it("separates what the vendor shares, what is looked at, and what is not checked", () => {
+    const titles = [...how.matchAll(/<h3 class="text-sm font-semibold">([\s\S]*?)<\/h3>/g)].map((m) => text(m[1]));
+    expect(titles).toEqual(["You share", "AgentTrust looks at", "AgentTrust does not check"]);
+    expect(text(how)).toMatch(/we don't scan or test it/);
   });
 
-  it("doesn't put the SDK in the hero", () => {
-    expect(text(hero)).not.toContain("@getagenttrust/sdk");
-    expect(hero).not.toContain("/docs#sdk");
-  });
-
-  it("closes with the agent-owner section: sign-up and the documentation link", () => {
-    expect(sections.at(-1)).toBe(owners);
-    expect(owners).toContain('href="/signup"');
-    expect(text(owners)).toContain("Sign up to register an agent");
-    expect(owners).toContain('href="/docs"');
-    expect(text(owners)).toContain("Read the documentation");
-    expect(owners).not.toContain("<form");
+  it("never presents the badge as available", () => {
+    const all = text(html);
+    const mentions = all.match(/[^.?]*\bbadge\b[^.?]*[.?]/gi) ?? [];
+    expect(mentions.length).toBeGreaterThan(0);
+    for (const sentence of mentions) {
+      expect(sentence, sentence).toMatch(/Planned|planned|not available yet|\bwill\b|is meant to|What will the badge verify/);
+    }
   });
 });
 
-describe("home page agent-owner steps match the documented flow", () => {
-  const steps = [...owners.matchAll(/<li[\s\S]*?<\/li>/g)].map((m) => text(m[0]));
-
-  it("lists the four documented steps in order", () => {
-    expect(steps).toHaveLength(4);
-    expect(steps[0]).toMatch(/Register the endpoint.*private draft/);
-    expect(steps[1]).toMatch(/Activate monitoring.*once a day/);
-    expect(steps[2]).toMatch(/at least 5 checks in 7 days.*insufficient_data/);
-    expect(steps[3]).toMatch(/Verify ownership \(optional\).*never required for a recommendation/);
+describe("home page pilot terms", () => {
+  it("shows the approved pricing line and nothing else priced", () => {
+    expect(text(pilotCost)).toContain(PILOT_PRICING_COPY);
+    expect(text(html)).not.toMatch(/\$79|\bGrowth\b|Trust Center Pro/);
   });
 
-  it("promises no turnaround time it can't back up", () => {
-    expect(text(owners)).not.toMatch(/\b(minutes|instantly|immediately|within \d|24 hours|guarantee)/i);
+  it("has no link or button: there is nothing to buy or apply for", () => {
+    expect(pilotCost).not.toMatch(/<a |<button/);
+    expect(text(pilotCost)).toContain("Applications are not open yet. We have not set a date.");
+  });
+
+  it("lists what is and isn't included", () => {
+    expect(text(pilotCost)).toMatch(/Included .*Not included .*badge, which is planned and not available yet/);
   });
 });
 
-describe("site footer Developers links", () => {
-  const footer = renderToStaticMarkup(SiteFooter());
-  const developersNav =
-    footer.match(/<nav aria-label="Developers"[\s\S]*?<\/nav>/)?.[0] ?? "";
+describe("home page buyer checker", () => {
+  it("names what the check covers: AI agent endpoints, not AI SaaS products", () => {
+    expect(text(checker.match(/<h2[\s\S]*?<\/h2>/)?.[0] ?? "")).toBe("Is this AI agent endpoint legit?");
+    expect(text(checker)).toContain("It checks AI agent endpoints, not AI SaaS products.");
+    expect(links(checker)).toEqual([{ href: "/check-agent-trust", label: "Check an AI agent" }]);
+  });
+});
 
-  it("adds the TypeScript SDK after the MCP server, keeping the existing links", () => {
-    const links = [
-      ...developersNav.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g),
-    ].map((match) => [match[1], text(match[2]).trim()]);
-    expect(links.map(([, label]) => label)).toEqual([
+describe("home page developer strip", () => {
+  it("is the target of the header's Developers link", () => {
+    expect(developers).toMatch(/<section id="developers"/);
+  });
+
+  it("shows and copies the public no-key connector", () => {
+    expect(text(developers)).toContain(PUBLIC_MCP_URL);
+    expect(text(developers)).toMatch(/Public MCP connector · no key/);
+    expect(developers).toContain('aria-label="Copy MCP connector URL"');
+  });
+
+  it("names the authenticated server only next to its API key requirement", () => {
+    const keyedNote = text(panel(developers, "mcp")).split("Tool call")[0];
+    expect(keyedNote).toContain(AUTHENTICATED_MCP_URL);
+    expect(keyedNote).toMatch(/list_agents.*send_heartbeat.*with an API key/);
+  });
+
+  it("describes the SDK accurately, without a hard-coded version", () => {
+    const sdkPanel = text(panel(developers, "sdk"));
+    expect(sdkPanel).toContain(SDK_INSTALL);
+    expect(sdkPanel).toMatch(/anonymous and read-only, with no account or API key/);
+    expect(text(html)).not.toMatch(/@getagenttrust\/sdk@\d|sdk v?\d+\.\d+\.\d+/i);
+  });
+
+  it("keeps the developer links, and sign-up for agent owners", () => {
+    const hrefs = links(developers).map((l) => l.href);
+    for (const href of ["/docs#mcp", "/docs#sdk", SDK_NPM_URL, "/docs#lookup", "/docs#mcp-clients", "/signup"]) {
+      expect(hrefs, href).toContain(href);
+    }
+  });
+
+  it("renders all three example panels, only the first without the hidden attribute, one code example each", () => {
+    const tabs = [...developers.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
+    expect(tabs).toHaveLength(3);
+    expect(tabs.map((tab) => /aria-selected="true"/.test(tab))).toEqual([true, false, false]);
+    expect(tabs.map((tab) => /tabindex="0"/.test(tab))).toEqual([true, false, false]);
+    for (const [index, id] of ["mcp", "sdk", "http"].entries()) {
+      const markup = panel(developers, id);
+      expect(markup, id).toMatch(/role="tabpanel"/);
+      expect(/^<div[^>]*\shidden=""/.test(markup), id).toBe(index !== 0);
+      expect(tabs[index]).toContain(`aria-controls="${markup.match(/^<div[^>]*\sid="([^"]+)"/)?.[1]}"`);
+      expect(markup.match(/<pre/g), id).toHaveLength(1);
+    }
+    expect(developers).toMatch(/role="tablist" aria-label="Integration examples"/);
+    expect(text(panel(developers, "mcp"))).toMatch(/"name": "check_agent_trust"/);
+    expect(text(panel(developers, "sdk"))).toContain("checkAgentTrust(");
+    expect(text(panel(developers, "http"))).toContain("curl -s");
+  });
+});
+
+describe("home page FAQ", () => {
+  const items = [...faq.matchAll(/<details[\s\S]*?<\/details>/g)].map((m) => ({
+    question: text(m[0].match(/<summary[\s\S]*?<\/summary>/)?.[0] ?? ""),
+    answer: text(m[0].replace(/<summary[\s\S]*?<\/summary>/, "")),
+  }));
+
+  it("asks the approved questions, in order, as native disclosures", () => {
+    expect(items.map((item) => item.question)).toEqual([
+      "Is this a security certification?",
+      "What will the badge verify?",
+      "What evidence do you review?",
+      "What happens if information is missing?",
+      "Can we update or remove our profile?",
+      "How much does the pilot cost?",
+      "When will applications open?",
+    ]);
+    for (const item of items) expect(item.answer, item.question).not.toBe("");
+  });
+
+  it("answers with the approved policy wording, and invents no date", () => {
+    const answer = (q: string) => items.find((item) => item.question === q)?.answer;
+    expect(answer("Is this a security certification?")).toMatch(/^No\. A Trust Profile is not a security certification/);
+    expect(answer("What will the badge verify?")).toMatch(/planned and not available yet/);
+    expect(answer("Can we update or remove our profile?")).toBe(
+      "During the pilot, you can ask us to update or remove your profile at any time.",
+    );
+    expect(answer("How much does the pilot cost?")).toBe(PILOT_PRICING_COPY);
+    expect(answer("When will applications open?")).toBe("Applications are not open yet. We have not set a date.");
+    expect(text(faq)).not.toMatch(/\b(January|February|March|April|May|June|July|August|September|October|November|December|Q[1-4]|20\d\d)\b/);
+  });
+});
+
+describe("home page closing call to action", () => {
+  it("repeats the hero's two paths and nothing else", () => {
+    expect(links(closing)).toEqual([
+      { href: "/pilot/sample", label: "View sample profile" },
+      { href: "/check-agent-trust", label: "Check an AI agent" },
+    ]);
+  });
+});
+
+describe("header and footer navigation", () => {
+  it("leads the header with vendors, then the agent check, developers and docs", () => {
+    expect(PRIMARY_NAV.map((item) => item.label)).toEqual(["For AI vendors", "Check an AI agent", "Developers", "Docs"]);
+    expect(HEADER_CTA).toEqual({ href: "/pilot/sample", label: "View sample profile" });
+  });
+
+  it("points every header, footer and homepage link at a page or file that exists", () => {
+    const footer = renderToStaticMarkup(SiteFooter());
+    const internal = [
+      ...PRIMARY_NAV.map((item) => item.href),
+      HEADER_CTA.href,
+      ...links(footer).map((l) => l.href),
+      ...links(html).map((l) => l.href),
+    ].filter((href) => href.startsWith("/"));
+    for (const href of internal) expect(routeExists(href), href).toBe(true);
+    expect(html).toContain('id="developers"');
+  });
+
+  it("lists the footer's product links, vendors first", () => {
+    const footer = renderToStaticMarkup(SiteFooter());
+    const productNav = footer.match(/<nav aria-label="Product"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    expect(links(productNav)).toEqual([
+      { href: "/pilot", label: "For AI vendors" },
+      { href: "/pilot/sample", label: "Sample profile" },
+      { href: "/check-agent-trust", label: "Check an AI agent" },
+      { href: "/dashboard", label: "Dashboard" },
+      { href: "/docs", label: "Docs" },
+      { href: "/privacy", label: "Privacy" },
+    ]);
+  });
+
+  it("keeps the footer's Developers links in order", () => {
+    const footer = renderToStaticMarkup(SiteFooter());
+    const developersNav = footer.match(/<nav aria-label="Developers"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    expect(links(developersNav).map((l) => l.label)).toEqual([
       "MCP server",
       "TypeScript SDK",
       "REST API",
       "llms.txt",
       "GitHub",
     ]);
-    expect(links[1][0]).toBe("/docs#sdk");
-  });
-});
-
-describe("home page MCP box: public connector first, keyed server labelled", () => {
-  // The connector box runs from its eyebrow label to the keyed-tools note below it.
-  const [beforeNote, fromNote = ""] = developers.split("Keyed tools (");
-  const box = beforeNote.slice(beforeNote.lastIndexOf('<p class="eyebrow">'));
-  const keyedNote = fromNote.split("</p>")[0];
-
-  it("shows and copies the public no-key connector", () => {
-    expect(box).not.toBe("");
-    expect(text(box)).toContain(PUBLIC_MCP_URL);
-    expect(text(box)).toMatch(/Public MCP connector · no key/);
-    expect(box).toContain('aria-label="Copy MCP connector URL"');
-  });
-
-  it("names the authenticated server only next to its API key requirement", () => {
-    expect(text(box)).not.toContain(`${AUTHENTICATED_MCP_URL} `);
-    expect(text(keyedNote)).toContain(AUTHENTICATED_MCP_URL);
-    expect(text(keyedNote)).toMatch(/with an API key/);
-    expect(text(keyedNote)).toMatch(/list_agents.*send_heartbeat/);
-    expect(keyedNote).toContain('href="/docs#mcp-clients"');
-  });
-
-  it("keeps the check_agent_trust tool-call example", () => {
-    expect(text(developers)).toMatch(/"name": "check_agent_trust"/);
+    expect(links(developersNav)[1].href).toBe("/docs#sdk");
   });
 });
 
@@ -159,18 +390,16 @@ describe("site footer llms.txt link", () => {
   /** Every element with an href in the footer's (unrendered) element tree, and whether it's a plain <a>. */
   const hrefElements = (node: ReactNode): [string, boolean][] => {
     if (Array.isArray(node)) return node.flatMap(hrefElements);
-    if (!isValidElement<{ href?: string; children?: ReactNode }>(node))
-      return [];
-    const own: [string, boolean][] = node.props.href
-      ? [[node.props.href, node.type === "a"]]
-      : [];
+    if (!isValidElement<{ href?: string; children?: ReactNode }>(node)) return [];
+    const own: [string, boolean][] = node.props.href ? [[node.props.href, node.type === "a"]] : [];
     return [...own, ...hrefElements(node.props.children)];
   };
   const elements = new Map(hrefElements(SiteFooter()));
   const footer = renderToStaticMarkup(SiteFooter());
-  const anchors = [...footer.matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map(
-    (match) => ({ attrs: match[1], label: text(match[2]).trim() }),
-  );
+  const anchors = [...footer.matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map((match) => ({
+    attrs: match[1],
+    label: text(match[2]),
+  }));
 
   it("renders /llms.txt as a plain <a> (no next/link prefetch, which 404s for a static file)", () => {
     expect(elements.get("/llms.txt")).toBe(true);
@@ -178,6 +407,8 @@ describe("site footer llms.txt link", () => {
 
   it("keeps next/link for the footer's page links", () => {
     for (const href of [
+      "/pilot",
+      "/pilot/sample",
       "/check-agent-trust",
       "/dashboard",
       "/docs",
@@ -191,12 +422,8 @@ describe("site footer llms.txt link", () => {
   });
 
   it("keeps the llms.txt link's text and styling, in the same tab, like its neighbours", () => {
-    const llms = anchors.find((anchor) =>
-      anchor.attrs.includes('href="/llms.txt"'),
-    );
-    const rest = anchors.find((anchor) =>
-      anchor.attrs.includes('href="/docs#getting-started"'),
-    );
+    const llms = anchors.find((anchor) => anchor.attrs.includes('href="/llms.txt"'));
+    const rest = anchors.find((anchor) => anchor.attrs.includes('href="/docs#getting-started"'));
     expect(llms?.label).toBe("llms.txt");
     const classOf = (attrs = "") => attrs.match(/class="([^"]*)"/)?.[1];
     expect(classOf(llms?.attrs)).toBe(classOf(rest?.attrs));
@@ -204,86 +431,45 @@ describe("site footer llms.txt link", () => {
   });
 });
 
-describe("home page tabs: every panel in the HTML, one shown", () => {
-  for (const [name, section, ids] of [
-    ["verdict", outcomes, ["recommended", "not-recommended", "insufficient-data"]],
-    ["developer", developers, ["mcp", "sdk", "http"]],
-  ] as const) {
-    it(`renders all ${name} panels, only the first without the hidden attribute`, () => {
-      const tabs = [...section.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
-      expect(tabs).toHaveLength(3);
-      expect(tabs.map((tab) => /aria-selected="true"/.test(tab))).toEqual([true, false, false]);
-      expect(tabs.map((tab) => /tabindex="0"/.test(tab))).toEqual([true, false, false]);
-      for (const [index, id] of ids.entries()) {
-        const markup = panel(section, id);
-        expect(markup, id).toMatch(/role="tabpanel"/);
-        expect(/^<div[^>]*\shidden=""/.test(markup), id).toBe(index !== 0);
-        const panelId = markup.match(/^<div[^>]*\sid="([^"]+)"/)?.[1];
-        expect(tabs[index]).toContain(`aria-controls="${panelId}"`);
-      }
-      expect(section).toMatch(/role="tablist" aria-label="[^"]+"/);
-    });
-  }
-
-  it("labels each verdict tab in words, not only by colour", () => {
-    const labels = [...outcomes.matchAll(/<button[^>]*role="tab"[^>]*>([\s\S]*?)<\/button>/g)].map(
-      (m) => text(m[1]).trim(),
-    );
-    expect(labels).toEqual(["Recommended", "Not recommended", "Insufficient data"]);
-  });
-
-  it("shows one example report per verdict, each marked as sample data", () => {
-    for (const id of ["recommended", "not-recommended", "insufficient-data"]) {
-      const markup = panel(outcomes, id);
-      expect(markup.match(/<article/g), id).toHaveLength(1);
-      expect(text(markup), id).toMatch(/Sample data/i);
-      expect(text(markup), id).toMatch(/Illustrative data for a fictional agent/);
-    }
-  });
-
-  it("shows one code example per developer tab", () => {
-    for (const id of ["mcp", "sdk", "http"]) {
-      expect(panel(developers, id).match(/<pre/g), id).toHaveLength(1);
-    }
-    expect(text(panel(developers, "http"))).toContain("curl -s");
-    expect(text(panel(developers, "sdk"))).toContain("checkAgentTrust(");
-  });
-});
-
-describe("home page hero and confidence legend", () => {
-  it("keeps exactly one report in the hero, labelled as sample data", () => {
-    expect(hero.match(/<article/g)).toHaveLength(1);
-    expect(text(hero)).toMatch(/Sample data/i);
-    expect(text(hero)).toContain("Illustrative data for a fictional agent — not a live lookup.");
-  });
-
-  it("explains what the confidence bars mean, level by level, highest first", () => {
-    expect(text(evidence)).toMatch(/bars on a trust report count the confidence level/);
-    const levels = [...evidence.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map((m) =>
-      text(m[1]).replace("Confidence:", "").trim(),
-    );
-    expect(levels).toEqual(["High", "Medium", "Low", "Insufficient data"]);
-  });
-
-  it("states the decision thresholds from the scoring constants", () => {
-    expect(text(evidence)).toMatch(/score ≥ 50/);
-    expect(text(evidence)).toMatch(/Verified, and a current score ≥ 90/);
-  });
-});
-
 describe("home page wording stays within what AgentTrust can show", () => {
   const all = text(html);
 
-  it("makes no certification, guarantee or endorsement claim", () => {
-    expect(all).not.toMatch(/\bcertif(ied|ication)\b|\bendorse|\baudited\b|\bcompliant\b|100%/i);
-    expect(all).not.toMatch(/\btrusted by\b|\bsafe to (use|call)\b|\bguarantee(s|d)\b/i);
-    // "guarantee" appears only in the explicit disclaimer.
-    expect(all.match(/guarantee/gi)).toEqual(["guarantee"]);
-    expect(all).toContain("not a security guarantee");
+  /**
+   * The only places a restricted word may appear, each as an exact phrase.
+   * Everything else on the page is checked with these removed.
+   */
+  const ALLOWED = [
+    PILOT_PRICING_COPY,
+    "A Trust Profile is not a security certification, audit, endorsement or guarantee.",
+    "Is this a security certification?",
+    "What will the badge verify?",
+    "Domain ownership verification only shows that a company controls its domain.",
+    "Domain Ownership Verified",
+    // The sample's domain item cites its (illustrative) verification token.
+    SAMPLE_TRUST_PROFILE.items.find((item) => item.kind === "domain")?.source?.label ?? "",
+  ];
+  const rest = ALLOWED.reduce((acc, phrase) => acc.split(phrase).join(" "), all).replace(/customer data/gi, " ");
+
+  it("contains each allowed phrase where it is needed", () => {
+    for (const phrase of ALLOWED) expect(all, phrase).toContain(phrase);
   });
 
-  it("claims no customers, usage numbers or pricing", () => {
-    expect(all).not.toMatch(/\bcustomers?\b|\btestimonial|\bpricing\b|\$\d|\bper month\b|\bfree\b/i);
-    expect(all).not.toMatch(/\b\d[\d,]*\+? (agents|checks|teams|companies) (monitored|served|run)\b/i);
+  it("passes the pilot's own prohibited-claims check (the FAQ question aside)", () => {
+    expect(findProhibitedClaims(all.split("Is this a security certification?").join(" "))).toEqual([]);
+  });
+
+  it("makes no certification, guarantee, endorsement or broad verification claim", () => {
+    expect(rest).not.toMatch(/\bcertif(y|ies|ied|ication)\b|\bendorse|\baudited\b|\bcompliant\b|100%|\bguarantee/i);
+    expect(rest).not.toMatch(/\btrusted by\b|\bsafe to (use|call)\b|\b(is|are) (safe|secure)\b/i);
+    expect(rest).not.toMatch(/\bverif(y|ies|ied|ication)\b/i);
+  });
+
+  it("claims no customers, testimonials, logos, usage numbers or demand, and no other prices", () => {
+    expect(rest).not.toMatch(/\bcustomers?\b|\btestimonials?\b|\blogos?\b|\bcase stud(y|ies)\b/i);
+    expect(rest).not.toMatch(/\bpricing\b|\$\s?\d|\bper month\b|\/month\b|\bfree\b/i);
+    expect(rest).not.toMatch(
+      /\b\d[\d,.]*\+?\s*(agents|checks|teams|companies|vendors|buyers|users|startups)\s+(monitored|served|run|use|trust|rely)\b/i,
+    );
+    expect(rest).not.toMatch(/\b\d+(\.\d+)?\s?%|\bmost buyers\b|\bevery buyer\b|\bbuyers (now )?(want|demand|expect|require)\b/i);
   });
 });

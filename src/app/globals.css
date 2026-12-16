@@ -144,8 +144,26 @@
   --text-heading--letter-spacing: -0.01em;
   --text-heading--font-weight: 600;
 
-  /* Depth: surfaces do the work; one shadow for floating overlays only */
+  /* Depth: surfaces do the work; one shadow for floating overlays, and a
+   * soft lift reserved for product previews (the sample profile card). */
   --shadow-overlay: 0 12px 32px -16px rgb(0 0 0 / 0.35);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 40px -24px rgb(15 23 42 / 0.32);
+  --shadow-card-hover: 0 1px 2px rgb(0 0 0 / 0.05), 0 24px 48px -24px rgb(15 23 42 / 0.42);
+}
+
+/* The homepage hero's quiet accent glow, behind the sample profile. */
+@utility bg-hero-glow {
+  background-image:
+    radial-gradient(
+      ellipse 55% 60% at 78% 35%,
+      color-mix(in oklab, var(--accent) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 40% 45% at 12% 0%,
+      color-mix(in oklab, var(--accent) 7%, transparent),
+      transparent 70%
+    );
 }
 
 /* Small uppercase mono label above a heading or group. */
@@ -198,7 +216,18 @@
   }
 }
 
+/* Evidence moving along a connector, from what a vendor shares to what
+ * buyers read. Static dashes with reduced motion. */
+@keyframes at-flow-dash {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .at-flow-dash {
+    animation: at-flow-dash 1.4s linear infinite;
+  }
   .at-node-pulse {
     animation: at-node-pulse 7s ease-in-out infinite;
   }
