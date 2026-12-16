@@ -11,6 +11,9 @@ import { BEACON_RATE_LIMIT, recordFunnelEvent } from "@/lib/pilot/funnel";
  */
 export const dynamic = "force-dynamic";
 
+/** One tiny insert; a beacon never needs long. */
+export const maxDuration = 10;
+
 const MAX_BODY_BYTES = 256;
 const AUTOMATED_AGENT = /bot|crawler|spider|slurp|preview|headless/i;
 

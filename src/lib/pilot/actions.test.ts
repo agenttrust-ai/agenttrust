@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await harness.client.exec("truncate pilot_applications; truncate pilot_funnel_daily; truncate anonymous_rate_limits;");
+  await harness.client.exec("truncate pilot_applications cascade; truncate pilot_funnel_daily; truncate anonymous_rate_limits;");
   harness.headers = new Headers({ "x-forwarded-for": `203.0.113.${Math.floor(Math.random() * 200) + 1}` });
 });
 
