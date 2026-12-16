@@ -27,16 +27,7 @@ export async function submitPilotApplication(_prev: PilotFormState, form: FormDa
   const now = new Date();
   if (looksAutomated(form, now)) return { status: "success" };
 
-  const request = new Request("https://getagenttrust.com/pilot/apply", { headers: await headers() });
-  const limit = await checkScopedRateLimit(db, request, FORM_RATE_LIMIT);
-  if (!limit.allowed) {
-    return {
-      status: "error",
-      message: "Too many requests from your network. Wait a minute, then try again.",
-      values: readFormValues(form),
-    };
-  }
-
+  // Validate first: input errors never touch the database or use up a rate-limit slot.
   const parsed = parsePilotApplication(form);
   if (!parsed.ok) {
     return {
@@ -44,6 +35,17 @@ export async function submitPilotApplication(_prev: PilotFormState, form: FormDa
       message: "Check the highlighted fields.",
       fieldErrors: parsed.fieldErrors,
       values: parsed.values,
+    };
+  }
+
+  // Fails closed: a busy network and an unreachable database look the same here.
+  const request = new Request("https://getagenttrust.com/pilot/apply", { headers: await headers() });
+  const limit = await checkScopedRateLimit(db, request, FORM_RATE_LIMIT);
+  if (!limit.allowed) {
+    return {
+      status: "error",
+      message: `We can't take your request right now. Wait a minute and try again, or email us at ${SUPPORT_EMAIL}.`,
+      values: readFormValues(form),
     };
   }
 

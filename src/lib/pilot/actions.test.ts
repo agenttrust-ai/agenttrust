@@ -88,8 +88,16 @@ describe("submitPilotApplication", () => {
       results.push(await submit(undefined, request({ [FIELD.website]: `https://acme-${i}.com` })));
     }
     expect(results.slice(0, 3)).toEqual([{ status: "success" }, { status: "success" }, { status: "success" }]);
-    expect(results[3]).toMatchObject({ status: "error", message: expect.stringMatching(/Too many requests/) });
+    expect(results[3]).toMatchObject({ status: "error", message: expect.stringMatching(/can't take your request right now/) });
     expect(await applications()).toBe(3);
+  });
+
+  it("reports input errors without using a rate-limit slot", async () => {
+    harness.headers = new Headers({ "x-forwarded-for": "198.51.100.77" });
+    for (let i = 0; i < 5; i++) {
+      expect(await submit(undefined, request({ [FIELD.email]: "nope" }))).toMatchObject({ status: "error", fieldErrors: { email: expect.any(String) } });
+    }
+    expect(await submit(undefined, request())).toEqual({ status: "success" });
   });
 
   it("fails closed when the client IP is unknown", async () => {
