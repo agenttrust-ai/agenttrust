@@ -4,6 +4,8 @@ import { GLOBAL_RETENTION_MS } from "@/lib/api/anonymous-rate-limit";
 import { CALLER_KEY_PERIOD_DAYS, TELEMETRY_RETENTION_DAYS } from "@/lib/telemetry/trust-check-events";
 import { OBSERVATION_RETENTION_DAYS } from "@/lib/coverage/observation";
 import { SUPPORT_EMAIL } from "@/lib/contact";
+import { PILOT_APPLICATION_RETENTION_DAYS } from "@/lib/pilot/application";
+import { FUNNEL_RETENTION_DAYS } from "@/lib/pilot/funnel";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — AgentTrust",
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const EFFECTIVE_DATE = "2 October 2026";
+const EFFECTIVE_DATE = "16 December 2026";
 const GLOBAL_RETENTION_DAYS = GLOBAL_RETENTION_MS / (24 * 60 * 60 * 1000);
 
 const PROSE =
@@ -84,12 +86,36 @@ export default function PrivacyPage() {
 
       <Section id="rate-limiting" title="Rate limiting">
         <p>
-          Anonymous trust checks are rate-limited per IP address. To do that we store, for each one-minute
+          Anonymous trust checks, the pilot request form and the pilot page counter are rate-limited per IP
+          address. To do that we store, for each one-minute
           window, a request count keyed by a hash of the IP address made with a secret key that changes every
           day. These records are only needed during their own minute and are deleted once they are more than a
           day old; deletion runs in the background, so one can occasionally remain somewhat longer. A separate
           service-wide count per minute, which contains no personal data, is kept for {GLOBAL_RETENTION_DAYS}{" "}
           days.
+        </p>
+      </Section>
+
+      <Section id="pilot" title="Trust Profile pilot">
+        <p>
+          If you request a spot in the Trust Profile pilot on the <a href="/pilot/apply">pilot request form</a>,
+          we store what you enter: company name, product website and work email, and, if you give them, your
+          name, role, product category, how often buyers ask you security questions, and a short note. We also
+          store which pilot options interest you, and your consent to be emailed about the pilot with the time
+          you gave it.
+        </p>
+        <p>
+          We use this only to reply to you about the pilot and to decide which products fit it. It is stored in
+          our database at Supabase, is not readable through our public APIs, and is seen only by the people who
+          run AgentTrust. We don&apos;t use it for advertising and don&apos;t share it with anyone else. A
+          repeat request from the same email for the same website replaces the earlier one. Requests are
+          deleted {PILOT_APPLICATION_RETENTION_DAYS} days after the last time you sent one, or sooner if you
+          ask.
+        </p>
+        <p>
+          We also count visits to the homepage and the pilot pages, and how many visitors start or submit the
+          pilot request form. These are daily totals only: no cookie, account, IP address or other detail about
+          you is attached to them. Totals are deleted after {FUNNEL_RETENTION_DAYS} days.
         </p>
       </Section>
 
@@ -148,8 +174,8 @@ export default function PrivacyPage() {
 
       <Section id="choices" title="Your choices">
         <p>
-          You can ask us to access, correct or delete the data associated with your account or your registered
-          agents by emailing <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Usage events and
+          You can ask us to access, correct or delete the data associated with your account, your registered
+          agents or your pilot request by emailing <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Usage events and
           rate-limit records contain no account identifier and are deleted automatically on the schedules above.
         </p>
       </Section>

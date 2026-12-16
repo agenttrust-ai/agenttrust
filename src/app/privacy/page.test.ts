@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SUPPORT_EMAIL } from "@/lib/contact";
 import { CALLER_KEY_PERIOD_DAYS, TELEMETRY_RETENTION_DAYS } from "@/lib/telemetry/trust-check-events";
+import { PILOT_APPLICATION_RETENTION_DAYS } from "@/lib/pilot/application";
+import { FUNNEL_RETENTION_DAYS } from "@/lib/pilot/funnel";
+import { FIELD } from "@/lib/pilot/application-options";
 import { SiteFooter } from "@/components/shell/site-footer";
 import DocsPage from "../docs/page";
 import sitemap from "../sitemap";
@@ -36,6 +39,30 @@ describe("/privacy", () => {
     expect(body).toMatch(/secret key that changes every day/);
     expect(body).toMatch(/AES-256-GCM/);
     expect(body).toMatch(/do not receive, request or store conversation content/);
+  });
+
+  it("describes the pilot request form: what is stored, why, who sees it, and for how long", () => {
+    const pilot = text(html.match(/<section id="pilot"[\s\S]*?<\/section>/)?.[0] ?? "");
+    expect(pilot).toContain("company name, product website and work email");
+    expect(pilot).toMatch(/only to reply to you about the pilot/);
+    expect(pilot).toMatch(/not readable through our public APIs/);
+    expect(pilot).toContain(`deleted ${PILOT_APPLICATION_RETENTION_DAYS} days after the last time you sent one`);
+    expect(pilot).toMatch(/don't share it with anyone else/);
+    expect(html).toContain('href="/pilot/apply"');
+  });
+
+  it("names every optional field the form asks for", () => {
+    const pilot = text(html.match(/<section id="pilot"[\s\S]*?<\/section>/)?.[0] ?? "");
+    for (const phrase of ["name", "role", "product category", "how often buyers ask you security questions", "a short note", "consent"]) {
+      expect(pilot, phrase).toContain(phrase);
+    }
+    expect(Object.keys(FIELD)).toHaveLength(12);
+  });
+
+  it("describes the pilot page counts as cookie-free daily totals", () => {
+    expect(body).toMatch(/daily totals only: no cookie, account, IP address or other detail/);
+    expect(body).toContain(`Totals are deleted after ${FUNNEL_RETENTION_DAYS} days`);
+    expect(body).toMatch(/pilot request form and the pilot page counter are rate-limited/);
   });
 
   it("covers both MCP endpoints", () => {
