@@ -21,6 +21,13 @@ const INCLUDES = [
   "Where to report a security issue, and how incidents are disclosed",
 ];
 
+/** What joining involves today — no promises about timing or review steps that aren't decided. */
+const JOIN_STEPS = [
+  "Request a spot with a short form. It takes about three minutes, and there is nothing to pay.",
+  "If your product fits the pilot, we reply by email.",
+  "You point us to your public pages, and to any documents you choose to share.",
+];
+
 const NOT_INCLUDED = [
   "A security certification, audit or seal of approval",
   "Automated scanning or testing of your product",
@@ -41,13 +48,27 @@ export default function PilotPage() {
           says where the evidence comes from: something you told us, something we observed in public, a
           document you shared, or nothing at all.
         </p>
-        <div>
-          <Link href="/pilot/sample" className={buttonClass({ variant: "primary", size: "lg" })}>
-            View sample profile
+        <div className="flex flex-wrap gap-3">
+          <Link href="/pilot/apply" className={buttonClass({ variant: "primary", size: "lg" })}>
+            Request a pilot spot
             <IconArrowRight className="size-4" />
+          </Link>
+          <Link href="/pilot/sample" className={buttonClass({ variant: "secondary", size: "lg" })}>
+            View sample profile
           </Link>
         </div>
       </header>
+
+      <section aria-labelledby="join-heading" className="flex flex-col gap-3">
+        <h2 id="join-heading" className="text-heading">
+          How to join
+        </h2>
+        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-muted">
+          {JOIN_STEPS.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </section>
 
       <section aria-labelledby="includes-heading" className="flex flex-col gap-3">
         <h2 id="includes-heading" className="text-heading">

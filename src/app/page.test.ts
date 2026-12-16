@@ -102,12 +102,12 @@ describe("home page structure: vendors first, then buyers, then developers", () 
     expect(hero).toContain("<h1");
   });
 
-  it("has no forms, no application, sign-up-for-the-pilot or payment controls", () => {
+  it("has no forms or payment controls, and sends pilot requests only to the request form", () => {
     expect(html).not.toMatch(/<form[\s>]/);
-    expect(text(html)).not.toMatch(
-      /\b(apply now|apply for|join the (pilot|waitlist)|subscribe|checkout|buy now|start (a )?trial|book a demo|pay now)\b/i,
-    );
-    expect(links(html).map((l) => l.href)).not.toContainEqual(expect.stringMatching(/apply|checkout|billing|pay/));
+    expect(text(html)).not.toMatch(/\b(subscribe|checkout|buy now|start (a )?trial|book a demo|pay now|add to cart)\b/i);
+    const hrefs = links(html).map((l) => l.href);
+    expect(hrefs).not.toContainEqual(expect.stringMatching(/checkout|billing|pay|subscribe/));
+    expect(hrefs.filter((href) => /apply/.test(href))).toEqual(["/pilot/apply"]);
   });
 });
 
@@ -252,9 +252,10 @@ describe("home page pilot terms", () => {
     expect(text(html)).not.toMatch(/\$79|\bGrowth\b|Trust Center Pro/);
   });
 
-  it("has no link or button: there is nothing to buy or apply for", () => {
-    expect(pilotCost).not.toMatch(/<a |<button/);
-    expect(text(pilotCost)).toContain("Applications are not open yet. We have not set a date.");
+  it("offers only a text link to the request form — no button, nothing to buy", () => {
+    expect(links(pilotCost)).toEqual([{ href: "/pilot/apply", label: "Request a pilot spot" }]);
+    expect(pilotCost).not.toMatch(/<button|<form/);
+    expect(text(pilotCost)).toContain("Pilot requests are open. We have not set a closing date.");
   });
 
   it("lists what is and isn't included", () => {
@@ -334,7 +335,7 @@ describe("home page FAQ", () => {
       "What happens if information is missing?",
       "Can we update or remove our profile?",
       "How much does the pilot cost?",
-      "When will applications open?",
+      "How do we join the pilot?",
     ]);
     for (const item of items) expect(item.answer, item.question).not.toBe("");
   });
@@ -347,7 +348,9 @@ describe("home page FAQ", () => {
       "During the pilot, you can ask us to update or remove your profile at any time.",
     );
     expect(answer("How much does the pilot cost?")).toBe(PILOT_PRICING_COPY);
-    expect(answer("When will applications open?")).toBe("Applications are not open yet. We have not set a date.");
+    expect(answer("How do we join the pilot?")).toBe(
+      "Request a spot on the pilot request form. It takes about three minutes. If your product fits the pilot, we reply by email.",
+    );
     expect(text(faq)).not.toMatch(/\b(January|February|March|April|May|June|July|August|September|October|November|December|Q[1-4]|20\d\d)\b/);
   });
 });

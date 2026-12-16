@@ -162,7 +162,9 @@ const PILOT_EXCLUDES = [
   "The badge, which is planned and not available yet",
 ];
 
-const APPLICATIONS_NOT_OPEN = "Applications are not open yet. We have not set a date.";
+const PILOT_REQUESTS_OPEN = "Pilot requests are open. We have not set a closing date.";
+const HOW_TO_JOIN =
+  "Request a spot on the pilot request form. It takes about three minutes. If your product fits the pilot, we reply by email.";
 const PROFILE_CHANGES = "During the pilot, you can ask us to update or remove your profile at any time.";
 
 const FAQ: { question: string; answer: string }[] = [
@@ -188,7 +190,7 @@ const FAQ: { question: string; answer: string }[] = [
   },
   { question: "Can we update or remove our profile?", answer: PROFILE_CHANGES },
   { question: "How much does the pilot cost?", answer: PILOT_PRICING_COPY },
-  { question: "When will applications open?", answer: APPLICATIONS_NOT_OPEN },
+  { question: "How do we join the pilot?", answer: HOW_TO_JOIN },
 ];
 
 const MCP_REQUEST = JSON.stringify(
@@ -506,7 +508,12 @@ export default function Home() {
           <div className="min-w-0">
             <SectionHeading id="pilot-cost-heading" eyebrow="Pilot" title="What the pilot costs" />
             <p className="mt-4 text-lg font-medium text-foreground">{PILOT_PRICING_COPY}</p>
-            <p className="mt-3 text-sm text-foreground">{APPLICATIONS_NOT_OPEN}</p>
+            <p className="mt-3 text-sm text-foreground">
+              {PILOT_REQUESTS_OPEN}{" "}
+              <Link href="/pilot/apply" className={LINK}>
+                Request a pilot spot
+              </Link>
+            </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-lg border border-border bg-background p-5">

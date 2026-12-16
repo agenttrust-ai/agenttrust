@@ -70,10 +70,17 @@ describe("/pilot landing page", () => {
   const html = pages[0].html;
   const body = text(html);
 
-  it("has a single call to action, to the sample profile", () => {
+  it("leads with the request form, then the sample profile", () => {
     const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
-    expect(links).toEqual(["/pilot/sample"]);
-    expect(body).toContain("View sample profile");
+    expect(links).toEqual(["/pilot/apply", "/pilot/sample"]);
+    expect(body).toMatch(/Request a pilot spot .*View sample profile/);
+  });
+
+  it("explains how to join without promising a timeline or a review step", () => {
+    const join = text(html.match(/<section aria-labelledby="join-heading"[\s\S]*?<\/section>/)?.[0] ?? "");
+    expect(join).toMatch(/short form.*nothing to pay/);
+    expect(join).toMatch(/If your product fits the pilot, we reply by email/);
+    expect(join).not.toMatch(/\b(within|hours?|business days?|guarantee|approve)\b/i);
   });
 
   it("states the approved pricing exactly", () => {
@@ -107,6 +114,12 @@ describe("/pilot/sample", () => {
       expect(html).toContain(`dateTime="${item.reviewedOn}"`);
       if (item.source) expect(body).toContain(item.source.label);
     }
+  });
+
+  it("ends with a request CTA and a way back to the pilot", () => {
+    const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    expect(links).toEqual(["/pilot/apply", "/pilot"]);
+    expect(body).toMatch(/Want a Trust Profile for your product\? .*Request a pilot spot/);
   });
 
   it("never links out to the fictional domain", () => {

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Callout } from "@/components/ui/callout";
-import { IconAlert } from "@/components/ui/icons";
+import { buttonClass } from "@/components/ui/button";
+import { IconAlert, IconArrowRight } from "@/components/ui/icons";
 import { FunnelBeacon } from "@/components/pilot/funnel-beacon";
 import { PilotDisclaimer } from "@/components/pilot/pilot-disclaimer";
 import { TrustProfileView } from "@/components/pilot/trust-profile-view";
@@ -43,11 +44,23 @@ export default function SampleTrustProfilePage() {
 
       <PilotDisclaimer />
 
-      <p className="text-sm text-muted">
-        <Link href="/pilot" className="text-accent underline-offset-4 hover:underline">
-          Back to the pilot
-        </Link>
-      </p>
+      <section aria-labelledby="next-heading" className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
+        <h2 id="next-heading" className="text-heading">
+          Want a Trust Profile for your product?
+        </h2>
+        <p className="text-sm leading-relaxed text-muted">
+          Request a spot in the pilot. It takes about three minutes, and there is nothing to pay.
+        </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link href="/pilot/apply" className={buttonClass({ variant: "primary", size: "lg" })}>
+            Request a pilot spot
+            <IconArrowRight className="size-4" />
+          </Link>
+          <Link href="/pilot" className="text-sm text-accent underline-offset-4 hover:underline">
+            Back to the pilot
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
