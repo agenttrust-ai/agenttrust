@@ -4,7 +4,7 @@ import { isValidElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SiteFooter } from "@/components/shell/site-footer";
-import { HEADER_CTA, PRIMARY_NAV } from "@/components/shell/nav-items";
+import { HEADER_CTA, PRIMARY_NAV, SIGNED_OUT_LINKS } from "@/components/shell/nav-items";
 import {
   EVIDENCE_LABELS,
   EVIDENCE_STATUSES,
@@ -347,11 +347,27 @@ describe("header and footer navigation", () => {
     expect(HEADER_CTA).toEqual({ href: "/pilot/sample", label: "View sample profile" });
   });
 
+  it("offers Log in and a quiet Sign up link when signed out, with View sample profile as the one primary action", () => {
+    expect(SIGNED_OUT_LINKS).toEqual([
+      { href: "/login", label: "Log in" },
+      { href: "/signup", label: "Sign up" },
+    ]);
+    const authNav = fs.readFileSync(path.resolve(APP_DIR, "../components/auth-nav.tsx"), "utf8");
+    const header = fs.readFileSync(path.resolve(APP_DIR, "../components/shell/site-header.tsx"), "utf8");
+    // Sign up is a text link in the bar and a plain row in the menu, never a button style.
+    expect(authNav).toMatch(/href=\{signup\.href\} className=\{menu \? MENU_ITEM : SIGN_UP_TEXT_LINK\}/);
+    expect(authNav.match(/const SIGN_UP_TEXT_LINK =[\s\S]*?;/)?.[0]).not.toMatch(/bg-accent|buttonClass|border/);
+    // The header's only primary-styled links are the HEADER_CTA (bar and menu).
+    expect(header.match(/buttonClass\(/g)).toHaveLength(2);
+    expect(header.match(/href=\{HEADER_CTA\.href\}/g)).toHaveLength(2);
+  });
+
   it("points every header, footer and homepage link at a page or file that exists", () => {
     const footer = renderToStaticMarkup(SiteFooter());
     const internal = [
       ...PRIMARY_NAV.map((item) => item.href),
       HEADER_CTA.href,
+      ...SIGNED_OUT_LINKS.map((item) => item.href),
       ...links(footer).map((l) => l.href),
       ...links(html).map((l) => l.href),
     ].filter((href) => href.startsWith("/"));

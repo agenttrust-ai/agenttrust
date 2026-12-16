@@ -8,3 +8,12 @@ export const PRIMARY_NAV = [
 
 /** The header's one primary action, the same on every page. */
 export const HEADER_CTA = { href: "/pilot/sample", label: "View sample profile" } as const;
+
+/**
+ * Signed-out account links, after the primary nav. "Sign up" is a quiet
+ * text link so the header keeps one primary action (HEADER_CTA).
+ */
+export const SIGNED_OUT_LINKS = [
+  { href: "/login", label: "Log in" },
+  { href: "/signup", label: "Sign up" },
+] as const;

@@ -4,7 +4,15 @@ import { logout } from "@/lib/auth/actions";
 import { buttonClass } from "@/components/ui/button";
 import { cx } from "@/components/ui/cx";
 import { NavLink } from "@/components/shell/nav-link";
+import { SIGNED_OUT_LINKS } from "@/components/shell/nav-items";
 import { NAV_BAR_LINK, NAV_MENU_LINK } from "@/components/shell/nav-styles";
+
+const MENU_ITEM = "flex h-11 w-full items-center rounded-md px-3 text-sm text-foreground hover:bg-surface-2";
+
+/** A text link, not a button: underlined on hover, same height as its neighbours. */
+const SIGN_UP_TEXT_LINK =
+  "inline-flex h-8 items-center rounded-md px-1.5 text-sm text-muted underline-offset-4 " +
+  "transition-colors duration-150 hover:text-foreground hover:underline";
 
 /**
  * Split out from the root layout so the session check (`await` on cookies)
@@ -16,17 +24,21 @@ import { NAV_BAR_LINK, NAV_MENU_LINK } from "@/components/shell/nav-styles";
 export async function AuthNav({ variant = "bar" }: { variant?: "bar" | "menu" }) {
   const session = await getOptionalSession();
   const menu = variant === "menu";
-  const itemClass = menu
-    ? "flex h-11 w-full items-center rounded-md px-3 text-sm text-foreground hover:bg-surface-2"
-    : buttonClass({ variant: "ghost", size: "sm" });
+  const itemClass = menu ? MENU_ITEM : buttonClass({ variant: "ghost", size: "sm" });
 
-  // Signed out: "Log in" only. The header's one primary action is its own
-  // CTA; sign-up is linked from /login and the homepage developer section.
+  // Signed out: "Log in" and a quiet "Sign up" text link. The header's one
+  // primary action is its own CTA (HEADER_CTA), not sign-up.
   if (!session) {
+    const [login, signup] = SIGNED_OUT_LINKS;
     return (
-      <Link href="/login" className={itemClass}>
-        Log in
-      </Link>
+      <>
+        <Link href={login.href} className={itemClass}>
+          {login.label}
+        </Link>
+        <Link href={signup.href} className={menu ? MENU_ITEM : SIGN_UP_TEXT_LINK}>
+          {signup.label}
+        </Link>
+      </>
     );
   }
 
@@ -50,5 +62,5 @@ export async function AuthNav({ variant = "bar" }: { variant?: "bar" | "menu" })
  * so the header doesn't shift when it resolves.
  */
 export function AuthNavPlaceholder() {
-  return <span aria-hidden="true" className="inline-block h-8 w-[4rem]" />;
+  return <span aria-hidden="true" className="inline-block h-8 w-[8.25rem]" />;
 }
