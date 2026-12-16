@@ -10,6 +10,7 @@ import { CopyButton } from "@/components/dev/copy-button";
 import { FlowLine } from "@/components/home/evidence-flow";
 import { SampleEvidenceRows, SampleProfileCard } from "@/components/home/sample-profile";
 import { Tabs } from "@/components/home/tabs";
+import { FunnelBeacon } from "@/components/pilot/funnel-beacon";
 import { EXAMPLE_ENDPOINT } from "@/components/trust/examples";
 import { buttonClass } from "@/components/ui/button";
 import { cx } from "@/components/ui/cx";
@@ -301,6 +302,7 @@ const HTTP_PANEL = (
 export default function Home() {
   return (
     <div className="flex flex-col">
+      <FunnelBeacon event="view_home" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

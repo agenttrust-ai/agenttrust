@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Callout } from "@/components/ui/callout";
 import { IconAlert } from "@/components/ui/icons";
+import { FunnelBeacon } from "@/components/pilot/funnel-beacon";
 import { PilotDisclaimer } from "@/components/pilot/pilot-disclaimer";
 import { TrustProfileView } from "@/components/pilot/trust-profile-view";
 import { SAMPLE_TRUST_PROFILE } from "@/lib/pilot/sample-profile";
@@ -19,6 +20,7 @@ export default function SampleTrustProfilePage() {
   const profile = SAMPLE_TRUST_PROFILE;
   return (
     <div className="mx-auto flex w-full max-w-[46rem] flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14">
+      <FunnelBeacon event="view_sample" />
       <Callout tone="caution" icon={IconAlert} role="status" title="Demonstration — fictional company">
         <p className="mt-1 leading-relaxed">
           {profile.company} does not exist and {profile.domain} is a reserved example domain. Every claim

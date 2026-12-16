@@ -219,6 +219,56 @@ export async function checkAnonymousRateLimit(
   return result;
 }
 
+/**
+ * A separate pair of limits for another anonymous surface (the pilot form,
+ * the pilot page-view beacon), kept in the same table under its own key
+ * prefix so it never consumes — or is consumed by — the trust-check limits
+ * above. Same one-minute windows, same daily-rotating keyed IP hash, same
+ * fail-closed rules. Its per-IP and scope-wide rows are swept with the
+ * per-IP rows (after a day): the scope-wide count only guards abuse.
+ */
+export type ScopedRateLimit = {
+  /** Lowercase letters and dashes, e.g. "pilot-form". */
+  scope: string;
+  perIp: number;
+  scopeWide: number;
+};
+
+export async function checkScopedRateLimit(
+  db: AppDatabase,
+  request: Request,
+  limit: ScopedRateLimit,
+  options: AnonymousRateLimitOptions = {},
+): Promise<AnonymousRateLimitResult> {
+  if (!/^[a-z-]+$/.test(limit.scope)) throw new Error(`Invalid rate-limit scope "${limit.scope}".`);
+  const ip = extractTrustedClientIp(request);
+  if (!ip) {
+    return { allowed: false, retryAfterSeconds: ANONYMOUS_RATE_LIMIT_WINDOW_SECONDS };
+  }
+  const now = (options.now ?? (() => new Date()))();
+  let result: AnonymousRateLimitResult;
+  try {
+    const windowStart = currentWindowStart(now);
+    const ipKey = `${limit.scope}:${hashIpForRateLimit(ip, windowStart)}`;
+    result = await withDbErrorNormalization(async () => {
+      const perIp = await claimWindow(db, ipKey, windowStart, limit.perIp);
+      if (!perIp.allowed) return perIp;
+      return claimWindow(db, `${limit.scope}:${GLOBAL_RATE_LIMIT_KEY}`, windowStart, limit.scopeWide);
+    });
+  } catch (error) {
+    console.error(`Rate limit check failed (${limit.scope}):`, error);
+    return { allowed: false, retryAfterSeconds: ANONYMOUS_RATE_LIMIT_WINDOW_SECONDS };
+  }
+  if ((options.random ?? Math.random)() < CLEANUP_PROBABILITY) {
+    try {
+      await sweepExpiredRateLimitWindows(db, now);
+    } catch {
+      console.error("Anonymous rate limit cleanup failed.");
+    }
+  }
+  return result;
+}
+
 async function decide(db: AppDatabase, ip: string, now: Date): Promise<AnonymousRateLimitResult> {
   try {
     const windowStart = currentWindowStart(now);

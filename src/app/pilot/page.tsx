@@ -3,6 +3,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { IconArrowRight } from "@/components/ui/icons";
 import { EvidenceLegend } from "@/components/pilot/evidence-legend";
+import { FunnelBeacon } from "@/components/pilot/funnel-beacon";
 import { PilotDisclaimer } from "@/components/pilot/pilot-disclaimer";
 import { PILOT_PRICING_COPY } from "@/lib/pilot/trust-profile";
 
@@ -29,6 +30,7 @@ const NOT_INCLUDED = [
 export default function PilotPage() {
   return (
     <div className="mx-auto flex w-full max-w-[46rem] flex-col gap-10 px-4 py-10 sm:px-6 sm:py-14">
+      <FunnelBeacon event="view_pilot" />
       <header className="flex flex-col gap-4">
         <p className="eyebrow">Pilot for AI SaaS companies</p>
         <h1 className="text-title text-balance sm:text-[1.875rem] sm:leading-tight">
