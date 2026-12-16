@@ -237,7 +237,10 @@ function SectionHeading({
 function PrimaryCtas({ className }: { className?: string }) {
   return (
     <div className={cx("flex flex-wrap gap-3", className)}>
-      <Link href={SAMPLE_PROFILE_HREF} className={buttonClass({ size: "lg" })}>
+      <Link
+        href={SAMPLE_PROFILE_HREF}
+        className={buttonClass({ size: "lg", className: "shadow-[0_8px_24px_-12px_var(--accent)]" })}
+      >
         View sample profile
         <IconArrowRight className="size-4" />
       </Link>
@@ -306,7 +309,7 @@ export default function Home() {
       />
 
       {/* 1 — Hero: the vendor's outcome, next to the product it produces. */}
-      <section aria-labelledby="hero-heading" className="bg-hero-glow relative isolate border-b border-border">
+      <section aria-labelledby="hero-heading" className="relative isolate border-b border-border lg:bg-hero-glow">
         <div
           className={cx(
             SHELL,
@@ -318,7 +321,7 @@ export default function Home() {
             <h1 id="hero-heading" className="mt-3 text-display text-balance xl:text-[3rem] xl:leading-[1.05]">
               Answer AI security questions before buyers ask
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-foreground/80">
               Publish a Trust Profile that shows buyers how your AI product handles customer data, retention,
               model providers and subprocessors.
             </p>
@@ -335,7 +338,8 @@ export default function Home() {
             </ul>
           </div>
 
-          <div className="min-w-0">
+          {/* Below lg the glow follows the card, so it never sits behind the text above it. */}
+          <div className="relative min-w-0 before:pointer-events-none before:absolute before:-inset-x-4 before:-top-2 before:-bottom-16 before:-z-10 before:bg-card-glow lg:before:hidden">
             <SampleProfileCard profile={SAMPLE_TRUST_PROFILE} />
             <p className="mt-3 text-sm text-foreground">
               A fictional company, shown for demonstration. Every label on it is illustrative.

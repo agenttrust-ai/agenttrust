@@ -151,7 +151,20 @@
   --shadow-card-hover: 0 1px 2px rgb(0 0 0 / 0.05), 0 24px 48px -24px rgb(15 23 42 / 0.42);
 }
 
-/* The homepage hero's quiet accent glow, behind the sample profile. */
+/* Small screens: a glow anchored to the sample profile card instead of the
+ * whole hero, so it never sits behind the hero text or buttons. The ellipse
+ * fades out before the card's top edge, and the card's own surface covers
+ * its centre; only the sides and the space below the card pick it up. */
+@utility bg-card-glow {
+  background-image: radial-gradient(
+    ellipse 80% 55% at 50% 62%,
+    color-mix(in oklab, var(--accent) 14%, transparent),
+    transparent 70%
+  );
+}
+
+/* The homepage hero's quiet accent glow, behind the sample profile. Applied
+ * from lg only, where the profile sits beside the text, not under it. */
 @utility bg-hero-glow {
   background-image:
     radial-gradient(

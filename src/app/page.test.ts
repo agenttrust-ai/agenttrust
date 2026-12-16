@@ -124,6 +124,26 @@ describe("home page hero", () => {
     expect(secondary).toEqual({ href: "/check-agent-trust", label: "Check an AI agent" });
   });
 
+  it("keeps the wide glow off small screens, where it would sit behind the text", () => {
+    const sectionClass = hero.match(/^<section[^>]*class="([^"]*)"/)?.[1] ?? "";
+    const tokens = sectionClass.split(/\s+/);
+    expect(tokens).toContain("lg:bg-hero-glow");
+    expect(tokens).not.toContain("bg-hero-glow");
+    // Below lg the only glow is the one anchored to the sample card, and it is off from lg.
+    const cardWrapper = hero.match(/<div class="([^"]*before:bg-card-glow[^"]*)"/)?.[1] ?? "";
+    expect(cardWrapper.split(/\s+/)).toEqual(expect.arrayContaining(["before:-z-10", "lg:before:hidden"]));
+    expect(hero.indexOf("before:bg-card-glow")).toBeGreaterThan(hero.indexOf("</h1>"));
+  });
+
+  it("makes View sample profile the only accent-filled call to action in the hero", () => {
+    const anchors = [...hero.matchAll(/<a [^>]*class="([^"]*)"[^>]*>/g)].map((m) => m[1].split(/\s+/));
+    const filled = anchors.filter((classes) => classes.includes("bg-accent"));
+    expect(filled).toHaveLength(1);
+    expect(hero.match(/<a [^>]*class="[^"]*\bbg-accent\b[^"]*"[^>]*href="([^"]+)"|<a [^>]*href="([^"]+)"[^>]*class="[^"]*\bbg-accent\b/)?.slice(1).find(Boolean)).toBe(
+      "/pilot/sample",
+    );
+  });
+
   it("states the pilot terms exactly as approved", () => {
     expect(text(hero)).toContain(PILOT_PRICING_COPY);
   });
