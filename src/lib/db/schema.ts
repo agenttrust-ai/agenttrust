@@ -646,3 +646,36 @@ export const adminAuditLog = pgTable(
     check("admin_audit_log_action_length", sql`char_length(${table.action}) between 1 and 64`),
   ],
 );
+
+/**
+ * How a pilot request is being handled — kept apart from what the vendor
+ * submitted (pilot_applications). One row per request, created on the first
+ * admin change, deleted with the request. Server-only (drizzle/migrations/0015_*).
+ *
+ * Commercial signals are separate timestamps, never one "stage": a verbal
+ * yes is not a written commitment, and neither is a payment. The contact
+ * statuses must match CONTACT_STATUSES in src/lib/admin/review.ts.
+ */
+export const pilotApplicationReviews = pgTable(
+  "pilot_application_reviews",
+  {
+    applicationId: uuid("application_id")
+      .primaryKey()
+      .references(() => pilotApplications.id, { onDelete: "cascade" }),
+    contactStatus: text("contact_status").notNull().default("not_contacted"),
+    notes: text("notes"),
+    profilePublishConsentAt: timestamp("profile_publish_consent_at", { withTimezone: true }),
+    verbalWillingnessToPayAt: timestamp("verbal_willingness_to_pay_at", { withTimezone: true }),
+    writtenCommitmentAt: timestamp("written_commitment_at", { withTimezone: true }),
+    paymentReceivedAt: timestamp("payment_received_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid("updated_by").notNull(),
+  },
+  (table) => [
+    check(
+      "pilot_application_reviews_contact_status_valid",
+      sql`${table.contactStatus} in ('not_contacted', 'contacted', 'replied', 'call_held', 'declined')`,
+    ),
+    check("pilot_application_reviews_notes_length", sql`coalesce(char_length(${table.notes}), 0) <= 4000`),
+  ],
+);

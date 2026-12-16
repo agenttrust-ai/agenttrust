@@ -108,7 +108,9 @@ export default function PrivacyPage() {
           We use this only to reply to you about the pilot and to decide which products fit it. It is stored in
           our database at Supabase, is not readable through our public APIs, and is seen only by the people who
           run AgentTrust. We don&apos;t use it for advertising and don&apos;t share it with anyone else. A
-          repeat request from the same email for the same website replaces the earlier one. Requests are
+          repeat request from the same email for the same website replaces the earlier one. We keep a record
+          of how our conversation with you is going (for example, whether we have replied) and internal notes
+          about it, which are deleted with your request. Requests are
           deleted {PILOT_APPLICATION_RETENTION_DAYS} days after the last time you sent one, or sooner if you
           ask.
         </p>

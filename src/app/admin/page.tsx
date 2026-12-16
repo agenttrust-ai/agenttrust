@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { applicationTotals, funnelByDay } from "@/lib/admin/queries";
+import { reviewTotals } from "@/lib/admin/review";
+import { COMMERCIAL_SIGNALS, CONTACT_STATUSES } from "@/lib/admin/review-options";
 import { db } from "@/lib/db";
 import { FUNNEL_EVENTS, type FunnelEvent } from "@/lib/pilot/funnel-events";
 import { PageHeader } from "@/components/ui/page-header";
@@ -21,7 +23,7 @@ const DAYS = 14;
 
 export default async function AdminOverviewPage() {
   await requireAdmin("viewer");
-  const [days, totals] = await Promise.all([funnelByDay(db, DAYS), applicationTotals(db)]);
+  const [days, totals, reviews] = await Promise.all([funnelByDay(db, DAYS), applicationTotals(db), reviewTotals(db)]);
   const sum = (event: FunnelEvent) => days.reduce((n, d) => n + d[event], 0);
 
   return (
@@ -55,7 +57,7 @@ export default async function AdminOverviewPage() {
           Views and form starts are counted in visitors&apos; browsers, form submits by the server when a request is
           saved. Each column is counted separately — they are not one visitor&apos;s path. Badge image loads and
           badge clicks aren&apos;t counted: the badge is planned, not available. Replies, calls, consent, willingness
-          to pay and payments are recorded per request, not here.
+          to pay and payments are recorded per request, below.
         </p>
         <div className={tableFrame}>
           <table className={table}>
@@ -86,6 +88,34 @@ export default async function AdminOverviewPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="outcomes-heading" className="grid gap-6 md:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <h2 id="outcomes-heading" className="text-heading">
+            Contact status
+          </h2>
+          <dl className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {CONTACT_STATUSES.map((status) => (
+              <div key={status.value} className="flex justify-between gap-4 px-4 py-2.5 text-sm">
+                <dt>{status.label}</dt>
+                <dd className="tabular-nums">{reviews.byStatus[status.value]}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div className="flex flex-col gap-3">
+          <h2 className="text-heading">Commercial signals</h2>
+          <dl className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {COMMERCIAL_SIGNALS.map((signal) => (
+              <div key={signal.value} className="flex justify-between gap-4 px-4 py-2.5 text-sm">
+                <dt>{signal.label}</dt>
+                <dd className="tabular-nums">{reviews.bySignal[signal.value]}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs text-muted">Counted separately: one request can have several, or none.</p>
         </div>
       </section>
 

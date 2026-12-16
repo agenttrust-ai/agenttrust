@@ -1,6 +1,6 @@
 import "server-only";
 import { count, desc, eq, gte } from "drizzle-orm";
-import { adminAuditLog, pilotApplications, pilotFunnelDaily } from "@/lib/db/schema";
+import { adminAuditLog, pilotApplicationReviews, pilotApplications, pilotFunnelDaily } from "@/lib/db/schema";
 import { withDbErrorNormalization, type AppDatabase } from "@/lib/db/rls";
 import { FUNNEL_EVENTS, type FunnelEvent } from "@/lib/pilot/funnel-events";
 import { funnelDay } from "@/lib/pilot/funnel";
@@ -65,11 +65,19 @@ function toSummary(row: SummaryRow): ApplicationSummary {
   };
 }
 
-export async function listApplications(db: AppDatabase, limit = 200): Promise<ApplicationSummary[]> {
+export async function listApplications(
+  db: AppDatabase,
+  limit = 200,
+): Promise<(ApplicationSummary & { contactStatus: string })[]> {
   const rows = await withDbErrorNormalization(() =>
-    db.select(summaryColumns).from(t).orderBy(desc(t.lastSubmittedAt)).limit(limit),
+    db
+      .select({ ...summaryColumns, contactStatus: pilotApplicationReviews.contactStatus })
+      .from(t)
+      .leftJoin(pilotApplicationReviews, eq(pilotApplicationReviews.applicationId, t.id))
+      .orderBy(desc(t.lastSubmittedAt))
+      .limit(limit),
   );
-  return rows.map(toSummary);
+  return rows.map((row) => ({ ...toSummary(row), contactStatus: row.contactStatus ?? "not_contacted" }));
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

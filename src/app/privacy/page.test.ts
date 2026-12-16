@@ -48,6 +48,7 @@ describe("/privacy", () => {
     expect(pilot).toMatch(/not readable through our public APIs/);
     expect(pilot).toContain(`deleted ${PILOT_APPLICATION_RETENTION_DAYS} days after the last time you sent one`);
     expect(pilot).toMatch(/don't share it with anyone else/);
+    expect(pilot).toMatch(/internal notes about it, which are deleted with your request/);
     expect(html).toContain('href="/pilot/apply"');
   });
 

@@ -186,3 +186,39 @@ describe("what a viewer sees", () => {
     expect(html).toMatch(/Badge image loads and badge clicks aren(&#x27;|')t counted/);
   });
 });
+
+describe("the request page by role", () => {
+  const NOTE = "Prefers a call on Tuesdays";
+  beforeAll(async () => {
+    await harness.client.query(
+      "insert into pilot_application_reviews (application_id, contact_status, notes, updated_by) values ($1, 'replied', $2, $3) on conflict do nothing",
+      [applicationId, NOTE, USER],
+    );
+  });
+
+  it("a viewer sees the status, not the notes, and no controls", async () => {
+    const html = await detail();
+    expect(html).toContain("Replied");
+    expect(html).not.toContain(NOTE);
+    expect(html).not.toMatch(/name="notes"|name="contact_status"|Show full email|>Record</);
+  });
+
+  it("a reviewer can edit status and notes, but can't reveal the email or record signals", async () => {
+    await setRole("reviewer");
+    const html = await detail();
+    expect(html).toContain(NOTE);
+    expect(html).toMatch(/name="contact_status"/);
+    expect(html).toMatch(/name="notes"/);
+    expect(html).not.toMatch(/Show full email|>Record</);
+    expect(html).not.toContain(RAW_EMAIL);
+  });
+
+  it("an admin also gets the audited email reveal and signal controls — still masked until asked", async () => {
+    await setRole("admin");
+    const html = await detail();
+    expect(html).toContain("Show full email");
+    expect(html).toMatch(/>Record</);
+    expect(html).toContain("j•••@acme-ai.com");
+    expect(html).not.toContain(RAW_EMAIL);
+  });
+});

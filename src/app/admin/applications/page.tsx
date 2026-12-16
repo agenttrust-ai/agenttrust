@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin/auth";
 import { listApplications } from "@/lib/admin/queries";
 import { db } from "@/lib/db";
 import { PRODUCT_CATEGORIES } from "@/lib/pilot/application-options";
+import { CONTACT_STATUSES } from "@/lib/admin/review-options";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/components/ui/format";
 import { table, tableFrame, tbodyRowInteractive, td, th, theadRow } from "@/components/ui/table";
@@ -46,6 +47,9 @@ export default async function AdminApplicationsPage() {
                   Interested in
                 </th>
                 <th scope="col" className={th}>
+                  Status
+                </th>
+                <th scope="col" className={th}>
                   Last request
                 </th>
               </tr>
@@ -68,6 +72,9 @@ export default async function AdminApplicationsPage() {
                     {[a.interests.pilotProfile && "Profile", a.interests.badge && "Badge (planned)", a.interests.pricing && "Pricing"]
                       .filter(Boolean)
                       .join(", ")}
+                  </td>
+                  <td className={`${td} whitespace-nowrap`}>
+                    {CONTACT_STATUSES.find((st) => st.value === a.contactStatus)?.label ?? "—"}
                   </td>
                   <td className={`${td} whitespace-nowrap`}>
                     {formatDate(a.lastSubmittedAt)}
