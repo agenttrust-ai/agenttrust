@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const EFFECTIVE_DATE = "16 December 2026";
+const EFFECTIVE_DATE = "18 December 2026";
 const GLOBAL_RETENTION_DAYS = GLOBAL_RETENTION_MS / (24 * 60 * 60 * 1000);
 
 const PROSE =
@@ -41,6 +41,10 @@ export default function PrivacyPage() {
         <h1 className="mt-2 text-title text-balance sm:text-[1.875rem] sm:leading-tight">Privacy Policy</h1>
         <div className={`mt-3 ${PROSE}`}>
           <p>Effective {EFFECTIVE_DATE}.</p>
+          <p>
+            AgentTrust is run by Gwangmyeong Lee, based in South Korea, who is responsible for the personal data
+            described here.
+          </p>
           <p>
             AgentTrust (&ldquo;we&rdquo;) operates <code>getagenttrust.com</code>: the website, the REST API
             under <code>/api/v1</code>, and the MCP servers at <code>/api/mcp</code> and{" "}
@@ -112,7 +116,7 @@ export default function PrivacyPage() {
           of how our conversation with you is going (for example, whether we have replied) and internal notes
           about it, which are deleted with your request. Requests are
           deleted {PILOT_APPLICATION_RETENTION_DAYS} days after the last time you sent one, or sooner if you
-          ask.
+          ask. When you ask, we delete your request together with that record and those notes.
         </p>
         <p>
           We also count visits to the homepage and the pilot pages, and how many visitors start or submit the
@@ -166,18 +170,26 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <Section id="sharing" title="Service providers and sharing">
+      <Section id="sharing" title="Service providers, sharing and where data is processed">
         <p>
-          We use Vercel to host the service and Supabase for our database and authentication. Both process data
-          on our behalf, and Vercel keeps its own short-lived request logs, which include IP addresses. We do not
-          sell personal data or share it for advertising.
+          We use Vercel to host the service and Supabase for our database and authentication. Both are service
+          providers that process data only on our behalf; we decide what is collected and why. Vercel keeps its
+          own short-lived request logs, which include IP addresses. We do not sell personal data or share it for
+          advertising.
+        </p>
+        <p>
+          Our database, including accounts and pilot requests, is stored in Supabase&apos;s Singapore region,
+          and our server code runs in Vercel&apos;s Singapore region. We reply to email from a Gmail account, so
+          email you exchange with us is also stored by Google. We are based in South Korea, so your data may be
+          processed outside the country where you live.
         </p>
       </Section>
 
       <Section id="choices" title="Your choices">
         <p>
           You can ask us to access, correct or delete the data associated with your account, your registered
-          agents or your pilot request by emailing <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Usage events and
+          agents or your pilot request by emailing <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Before
+          acting on a request, we confirm that it comes from the email address on file. Usage events and
           rate-limit records contain no account identifier and are deleted automatically on the schedules above.
         </p>
       </Section>

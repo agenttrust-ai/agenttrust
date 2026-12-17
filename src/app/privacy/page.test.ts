@@ -8,6 +8,7 @@ import { FIELD } from "@/lib/pilot/application-options";
 import { SiteFooter } from "@/components/shell/site-footer";
 import DocsPage from "../docs/page";
 import sitemap from "../sitemap";
+import vercelConfig from "../../../vercel.json";
 import PrivacyPage, { metadata } from "./page";
 
 const text = (html: string) =>
@@ -69,6 +70,35 @@ describe("/privacy", () => {
   it("covers both MCP endpoints", () => {
     expect(body).toContain("/api/mcp");
     expect(body).toContain("/api/mcp/public");
+  });
+
+  it("shows the effective date and names who runs AgentTrust", () => {
+    expect(body).toContain("Effective 18 December 2026.");
+    expect(body).toContain("AgentTrust is run by Gwangmyeong Lee, based in South Korea");
+  });
+
+  it("says where data is processed, and the hosting region it names is the one we deploy to", () => {
+    const sharing = text(html.match(/<section id="sharing"[\s\S]*?<\/section>/)?.[0] ?? "");
+    expect(sharing).toMatch(/service providers that process data only on our behalf/);
+    expect(sharing).toContain("stored in Supabase's Singapore region");
+    expect(sharing).toContain("our server code runs in Vercel's Singapore region");
+    expect(sharing).toMatch(/stored by Google/);
+    expect(sharing).toMatch(/processed outside the country where you live/);
+    // vercel.json pins the functions to Singapore (sin1); keep the policy and the deploy in step.
+    expect(vercelConfig.regions).toEqual(["sin1"]);
+  });
+
+  it("deletes a pilot request with its notes on request, after checking who is asking", () => {
+    expect(body).toContain("we delete your request together with that record and those notes");
+    expect(body).toContain("we confirm that it comes from the email address on file");
+  });
+
+  it("uses one contact address throughout, the AgentTrust support mailbox", () => {
+    expect(SUPPORT_EMAIL).toBe("getangenttrust@gmail.com");
+    const addresses = new Set([...html.matchAll(/mailto:([^"]+)"/g)].map((match) => match[1]));
+    expect([...addresses]).toEqual([SUPPORT_EMAIL]);
+    const visible = new Set(body.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? []);
+    expect([...visible]).toEqual([SUPPORT_EMAIL]);
   });
 });
 
