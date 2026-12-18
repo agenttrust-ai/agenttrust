@@ -42,7 +42,7 @@ export default function PrivacyPage() {
         <div className={`mt-3 ${PROSE}`}>
           <p>Effective {EFFECTIVE_DATE}.</p>
           <p>
-            AgentTrust is run by Kwangmyeong Lee, based in South Korea, who is responsible for the personal data
+            AgentTrust is run by Gwangmyeong Lee, based in South Korea, who is responsible for the personal data
             described here.
           </p>
           <p>
