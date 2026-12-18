@@ -1,4 +1,5 @@
 import "server-only";
+import { loggableError } from "@/lib/db/safe-error";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
@@ -61,7 +62,7 @@ export async function requireAdmin(minRole: AdminRole = "viewer", options: Requi
       membership = await getActiveAdminMembership(db, claims.sub);
     } catch (error) {
       // Fail closed: an unreachable database never lets anyone in.
-      console.error("Admin membership check failed:", error);
+      console.error("Admin membership check failed:", loggableError(error));
       notFound();
     }
   }

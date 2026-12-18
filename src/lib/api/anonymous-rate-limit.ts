@@ -1,4 +1,5 @@
 import "server-only";
+import { loggableError } from "@/lib/db/safe-error";
 import crypto from "node:crypto";
 import { and, eq, lt, ne, sql } from "drizzle-orm";
 import { env } from "@/lib/config.server";
@@ -256,7 +257,7 @@ export async function checkScopedRateLimit(
       return claimWindow(db, `${limit.scope}:${GLOBAL_RATE_LIMIT_KEY}`, windowStart, limit.scopeWide);
     });
   } catch (error) {
-    console.error(`Rate limit check failed (${limit.scope}):`, error);
+    console.error(`Rate limit check failed (${limit.scope}):`, loggableError(error));
     return { allowed: false, retryAfterSeconds: ANONYMOUS_RATE_LIMIT_WINDOW_SECONDS };
   }
   if ((options.random ?? Math.random)() < CLEANUP_PROBABILITY) {
@@ -291,7 +292,7 @@ async function decide(db: AppDatabase, ip: string, now: Date): Promise<Anonymous
       );
     });
   } catch (error) {
-    console.error("Anonymous rate limit check failed:", error);
+    console.error("Anonymous rate limit check failed:", loggableError(error));
     return { allowed: false, retryAfterSeconds: ANONYMOUS_RATE_LIMIT_WINDOW_SECONDS };
   }
 }

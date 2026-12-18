@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loggableError } from "@/lib/db/safe-error";
 import type { NextRequest } from "next/server";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { env } from "@/lib/config.server";
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
     );
     return NextResponse.json({ ok: true, ...summary });
   } catch (error) {
-    console.error("Health check cron run failed:", error);
+    console.error("Health check cron run failed:", loggableError(error));
     return NextResponse.json(
       { ok: false, error: "Internal error" },
       { status: 500 },

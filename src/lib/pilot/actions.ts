@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { loggableError } from "@/lib/db/safe-error";
 import { db } from "@/lib/db";
 import { withDbErrorNormalization } from "@/lib/db/rls";
 import { checkScopedRateLimit } from "@/lib/api/anonymous-rate-limit";
@@ -52,7 +53,7 @@ export async function submitPilotApplication(_prev: PilotFormState, form: FormDa
   try {
     await withDbErrorNormalization(() => savePilotApplication(db, parsed.application, now));
   } catch (error) {
-    console.error("Saving a pilot request failed:", error);
+    console.error("Saving a pilot request failed:", loggableError(error));
     return {
       status: "error",
       message: `We couldn't save your request. Try again, or email us at ${SUPPORT_EMAIL}.`,

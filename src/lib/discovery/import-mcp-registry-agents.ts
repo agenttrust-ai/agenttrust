@@ -1,4 +1,5 @@
 import "server-only";
+import { loggableError } from "@/lib/db/safe-error";
 import type { AppDatabase } from "@/lib/db/rls";
 import { agentInputSchema } from "@/lib/validation/agent";
 import {
@@ -387,7 +388,7 @@ export async function importMcpRegistryAgents(
   } catch (error) {
     // Not fatal: without a new record the next run resumes from the
     // previous one and re-reads pages already seen — duplicates are skipped.
-    console.error("Couldn't record MCP discovery progress:", error);
+    console.error("Couldn't record MCP discovery progress:", loggableError(error));
   }
 
   if (registryError) throw registryError;

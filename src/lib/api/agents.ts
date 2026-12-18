@@ -1,4 +1,5 @@
 import "server-only";
+import { loggableError } from "@/lib/db/safe-error";
 import { z } from "zod";
 import type { AppDatabase } from "@/lib/db/rls";
 import {
@@ -245,6 +246,6 @@ async function recordPushHeartbeatEvidence(db: AppDatabase, agentId: string, now
   try {
     await computeAndStoreReliabilityScore(db, agentId, now);
   } catch (error) {
-    console.error("Reliability score computation failed:", error);
+    console.error("Reliability score computation failed:", loggableError(error));
   }
 }

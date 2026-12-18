@@ -74,7 +74,7 @@ describe("/privacy", () => {
 
   it("shows the effective date and names who runs AgentTrust", () => {
     expect(body).toContain("Effective 18 December 2026.");
-    expect(body).toContain("AgentTrust is run by Gwangmyeong Lee, based in South Korea");
+    expect(body).toContain("AgentTrust is run by Kwangmyeong Lee, based in South Korea");
   });
 
   it("says where data is processed, and the hosting region it names is the one we deploy to", () => {

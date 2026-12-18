@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { loggableError } from "@/lib/db/safe-error";
 import { checkScopedRateLimit } from "@/lib/api/anonymous-rate-limit";
 import { isClientFunnelEvent } from "@/lib/pilot/funnel-events";
 import { BEACON_RATE_LIMIT, recordFunnelEvent } from "@/lib/pilot/funnel";
@@ -54,7 +55,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     await recordFunnelEvent(db, event);
   } catch (error) {
-    console.error("Pilot funnel event failed:", error);
+    console.error("Pilot funnel event failed:", loggableError(error));
     return empty(503);
   }
   return empty(204);

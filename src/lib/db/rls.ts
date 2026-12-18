@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type * as schema from "./schema";
 import { AppError } from "@/lib/errors";
+import { DatabaseOperationError, isDatabaseError, summarizeDbError } from "./safe-error";
 
 /**
  * A Drizzle database or transaction handle over our schema — deliberately
@@ -83,6 +84,11 @@ async function runTransaction<T>(
  * through `withUserContext`/`withAnonContext`, should wrap its call with
  * this — fixes that everywhere at once. `AppError`s (NOT_FOUND, etc.,
  * thrown intentionally by a query) pass through untouched.
+ *
+ * A database error is never logged or rethrown as-is: its message and
+ * fields carry the query parameters (emails, notes, …). It is logged and
+ * rethrown as a `DatabaseOperationError` holding only a safe summary — see
+ * ./safe-error.ts.
  */
 export async function withDbErrorNormalization<T>(
   fn: () => Promise<T>,
@@ -91,6 +97,11 @@ export async function withDbErrorNormalization<T>(
     return await fn();
   } catch (error) {
     if (error instanceof AppError) throw error;
+    if (isDatabaseError(error)) {
+      const safe = error instanceof DatabaseOperationError ? error : new DatabaseOperationError(summarizeDbError(error));
+      console.error(`Database operation failed: ${safe.message}`);
+      throw safe;
+    }
     const message = error instanceof Error ? error.message : "Database error";
     console.error(error);
     throw new Error(message);

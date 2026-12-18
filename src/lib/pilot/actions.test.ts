@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { FIELD } from "./application-options";
@@ -103,6 +104,30 @@ describe("submitPilotApplication", () => {
   it("fails closed when the client IP is unknown", async () => {
     harness.headers = new Headers();
     expect(await submit(undefined, request())).toMatchObject({ status: "error" });
+    expect(await applications()).toBe(0);
+  });
+
+  it("never logs what the applicant typed when saving fails", async () => {
+    const email = "private.person@secret-example.test";
+    const note = "Our buyer is a hospital; please keep this confidential";
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Make every new row fail its insert, the way a real database error would.
+    await harness.client.exec("alter table pilot_applications add constraint test_reject_all check (false) not valid");
+    try {
+      const result = await submit(undefined, request({ [FIELD.email]: email, [FIELD.painNote]: note }));
+      expect(result).toMatchObject({ status: "error", message: expect.stringMatching(/couldn't save your request/) });
+
+      const logged = log.mock.calls.flat().map((arg) => (typeof arg === "string" ? arg : inspect(arg, { depth: 10 }))).join("\n");
+      expect(log).toHaveBeenCalled();
+      expect(logged).toMatch(/code=23514/);
+      expect(logged).not.toContain(email);
+      expect(logged).not.toContain("secret-example.test");
+      expect(logged).not.toContain(note);
+      expect(logged).not.toMatch(/params:|Failed query|Failing row contains/);
+    } finally {
+      await harness.client.exec("alter table pilot_applications drop constraint test_reject_all");
+      log.mockRestore();
+    }
     expect(await applications()).toBe(0);
   });
 });

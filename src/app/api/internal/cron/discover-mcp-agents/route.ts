@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loggableError } from "@/lib/db/safe-error";
 import type { NextRequest } from "next/server";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { env } from "@/lib/config.server";
@@ -88,7 +89,7 @@ export async function GET(request: NextRequest) {
       ...(observation ? { observation } : {}),
     });
   } catch (error) {
-    console.error("MCP agent discovery cron run failed:", error);
+    console.error("MCP agent discovery cron run failed:", loggableError(error));
     return NextResponse.json(
       { ok: false, error: "Internal error" },
       { status: 500 },

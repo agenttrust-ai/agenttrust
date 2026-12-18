@@ -1,3 +1,4 @@
+import { loggableError } from "@/lib/db/safe-error";
 /**
  * Central error taxonomy, shared by every surface (REST, MCP, Server Actions)
  * added in later phases. Defined now so nothing downstream invents its own
@@ -65,7 +66,7 @@ export function toAppError(error: unknown): AppError {
 
   // Never echo an unrecognized error's message back to the caller — it might
   // contain a stack trace, a connection string, or other internal detail.
-  console.error(error);
+  console.error(loggableError(error));
   return new AppError(
     ErrorCode.INTERNAL_ERROR,
     "Something went wrong. Please try again.",

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { loggableError } from "@/lib/db/safe-error";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { pilotApplications } from "@/lib/db/schema";
@@ -58,7 +59,7 @@ export async function updateContactStatus(_prev: ReviewActionState, form: FormDa
     revalidatePath(`/admin/applications/${applicationId}`);
     return { ok: true, message: changed ? "Status saved." : "No change." };
   } catch (error) {
-    console.error("Updating a contact status failed:", error);
+    console.error("Updating a contact status failed:", loggableError(error));
     return FAILED;
   }
 }
@@ -88,7 +89,7 @@ export async function updateNotes(_prev: ReviewActionState, form: FormData): Pro
     revalidatePath(`/admin/applications/${applicationId}`);
     return { ok: true, message: "Notes saved." };
   } catch (error) {
-    console.error("Updating notes failed:", error);
+    console.error("Updating notes failed:", loggableError(error));
     return FAILED;
   }
 }
@@ -117,7 +118,7 @@ export async function setCommercialSignal(_prev: ReviewActionState, form: FormDa
     revalidatePath(`/admin/applications/${applicationId}`);
     return { ok: true, message: recorded ? "Recorded." : "Cleared." };
   } catch (error) {
-    console.error("Updating a commercial signal failed:", error);
+    console.error("Updating a commercial signal failed:", loggableError(error));
     return FAILED;
   }
 }
@@ -146,7 +147,7 @@ export async function revealApplicationEmail(applicationId: string): Promise<Rev
     });
     return email ? { ok: true, email } : { ok: false, message: "That request no longer exists." };
   } catch (error) {
-    console.error("Revealing an email failed:", error);
+    console.error("Revealing an email failed:", loggableError(error));
     return { ok: false, message: "Couldn't load the address. Try again." };
   }
 }

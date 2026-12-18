@@ -1,4 +1,5 @@
 import "server-only";
+import { loggableError } from "@/lib/db/safe-error";
 import type { AppDatabase } from "@/lib/db/rls";
 import {
   claimDueAgents,
@@ -150,7 +151,7 @@ async function checkClaimedAgent(
   try {
     await computeAndStoreReliabilityScore(db, agent.id, now);
   } catch (error) {
-    console.error("Reliability score computation failed:", error);
+    console.error("Reliability score computation failed:", loggableError(error));
   }
 
   return { success: result.success, statusChanged };
@@ -249,7 +250,7 @@ export async function runHealthCheckBatch(
         if (outcome.statusChanged) statusChanges++;
       } catch (error) {
         failed++;
-        console.error("Health check batch item failed unexpectedly:", error);
+        console.error("Health check batch item failed unexpectedly:", loggableError(error));
       }
     }
   }
@@ -266,7 +267,7 @@ export async function runHealthCheckBatch(
     } catch (error) {
       // Not fatal: claimed agents become due again once their interval
       // passes anyway — releasing only restores their queue position.
-      console.error("Failed to release unstarted health-check claims:", error);
+      console.error("Failed to release unstarted health-check claims:", loggableError(error));
     }
   }
 
